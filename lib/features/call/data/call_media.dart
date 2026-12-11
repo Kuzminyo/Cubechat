@@ -302,10 +302,23 @@ class WebRtcCallMedia implements CallMedia {
         'at ${values['framesPerSecond']} fps, limited by $limit');
   }
 
+  /// The voice's ceiling on a step of the ladder. **The picture gives first
+  /// (2026-12-11).** While our camera sends, the voice stays whole and only
+  /// the picture follows the ladder: in the 2026-12-11 log a video call cut
+  /// the voice to 24 kbit/s because 360 kbit/s of picture did not fit, which
+  /// saved 8 kbit/s of a 384 kbit/s budget and cost the part of the call that
+  /// matters most — asked for as "the emphasis on sound, everywhere", after
+  /// WhatsApp held up better on a blackout's crowded network. The picture's
+  /// own steps take 440 and 640 kbit/s off; the voice's would add 8 and 16.
+  /// With no picture the voice is all there is, and follows the ladder as it
+  /// always did.
+  int _voiceCap(int step) => _camera != null ? _voiceWhole : step;
+  static const int _voiceWhole = 32000;
+
   /// What a step of the ladder asks of the link, in bits a second: speech,
   /// plus the picture while our camera is sending.
   int _sendBudget(int audioStep) =>
-      audioStep +
+      _voiceCap(audioStep) +
       (_camera != null
           ? videoLimits(audioStep, relayed: _relayed).bitrate
           : 0);
@@ -685,7 +698,7 @@ class WebRtcCallMedia implements CallMedia {
       _lastLoss = loss ?? _lastLoss;
       _lastRtt = roundTrip ?? _lastRtt;
       _lastAvailable = available ?? _lastAvailable;
-      final target = _quality.bitrate;
+      final target = _voiceCap(_quality.bitrate);
       final changed = _appliedBitrate != target;
       if (changed) {
         // Fetch fresh parameters: a cached addTrack sender can precede SDP
@@ -715,7 +728,8 @@ class WebRtcCallMedia implements CallMedia {
       // One line every 15 seconds, plus real policy changes. Never log SDP,
       // addresses or captured speech; just the measurements needed to debug.
       if (++_qualityTicks % 5 == 0 || changed && _appliedBitrate == target) {
-        _log('audio quality: cap ${_appliedBitrate ?? 0} bps, '
+        _log('audio quality: cap ${_appliedBitrate ?? 0} bps'
+            '${_camera != null ? ' (picture on step ${_quality.bitrate})' : ''}, '
             'loss ${_lastLoss == null ? "unknown" : (_lastLoss! * 100).toStringAsFixed(1)}%, '
             'rtt ${_lastRtt == null ? "unknown" : (_lastRtt! * 1000).round()} ms, '
             'link ${_lastAvailable == null ? "unknown" : '${_lastAvailable! ~/ 1000} kbps'}'
