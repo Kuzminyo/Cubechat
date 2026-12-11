@@ -1561,5 +1561,6 @@
   "backupAutoNow": "Қазір көшіру",
   "backupAutoChangeFolder": "Қалтаны өзгерту",
   "callYourMicOff": "Микрофоныңыз өшірулі",
+  "callPicturePaused": "Бейне кідіртілді: байланыс әлсіз",
   "callTheirCameraOff": "{name}: камера өшірулі"
 }

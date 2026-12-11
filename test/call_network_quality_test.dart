@@ -159,4 +159,83 @@ void main() {
       }
     }
   });
+
+  group('the picture pauses for the voice', () {
+    test('only after trouble persists at the bottom step', () {
+      final quality = CallNetworkQuality();
+      // The first bad poll drops to the bottom; the picture still goes.
+      quality.sample(loss: 0.12, rtt: 0.2);
+      expect(quality.bitrate, CallNetworkQuality.bottom);
+      expect(quality.pictureHeld, isFalse);
+      quality.sample(loss: 0.12, rtt: 0.2);
+      quality.sample(loss: 0.12, rtt: 0.2);
+      expect(quality.pictureHeld, isFalse);
+      quality.sample(loss: 0.12, rtt: 0.2);
+      expect(quality.pictureHeld, isTrue);
+    });
+
+    test('a passing burst does not pause it', () {
+      final quality = CallNetworkQuality();
+      for (var i = 0; i < 6; i++) {
+        quality.sample(loss: 0.12, rtt: 0.2);
+        quality.sample(loss: 0.01, rtt: 0.1);
+      }
+      expect(quality.pictureHeld, isFalse);
+    });
+
+    test('a link short even of the bottom budget pauses it', () {
+      final quality = CallNetworkQuality();
+      for (var i = 0; i < 6; i++) {
+        quality.sample(rtt: 0.1, available: 60000, budget: 192000);
+      }
+      expect(quality.bitrate, CallNetworkQuality.bottom);
+      expect(quality.pictureHeld, isTrue);
+    });
+
+    test('comes back only when the ladder climbs, and stays until then', () {
+      final quality = CallNetworkQuality();
+      for (var i = 0; i < 5; i++) {
+        quality.sample(loss: 0.12, rtt: 0.2);
+      }
+      expect(quality.pictureHeld, isTrue);
+      // Healthy on the voice's budget alone, but not yet for long enough.
+      for (var i = 0; i < 7; i++) {
+        quality.sample(loss: 0, rtt: 0.1, available: 300000, budget: 32000);
+        expect(quality.pictureHeld, isTrue);
+      }
+      quality.sample(loss: 0, rtt: 0.1, available: 300000, budget: 32000);
+      expect(quality.bitrate, greaterThan(CallNetworkQuality.bottom));
+      expect(quality.pictureHeld, isFalse);
+    });
+  });
+
+  group('voice redundancy', () {
+    const offer = 'v=0\r\n'
+        's=-\r\n'
+        'm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126\r\n'
+        'a=rtpmap:111 opus/48000/2\r\n'
+        'a=rtpmap:63 red/48000/2\r\n'
+        'a=fmtp:63 111/111\r\n'
+        'm=video 9 UDP/TLS/RTP/SAVPF 96 97 98\r\n'
+        'a=rtpmap:96 VP8/90000\r\n'
+        'a=rtpmap:98 red/90000\r\n';
+
+    test('goes first among the audio formats, the rest kept in order', () {
+      final out = preferVoiceRedundancy(offer);
+      expect(
+        out,
+        contains('m=audio 9 UDP/TLS/RTP/SAVPF 63 111 9 0 8 13 110 126\r\n'),
+      );
+      // The picture's line and every attribute are untouched.
+      expect(out, contains('m=video 9 UDP/TLS/RTP/SAVPF 96 97 98\r\n'));
+      expect(out.length, offer.length);
+    });
+
+    test('leaves an SDP without it, or already preferring it, as it was', () {
+      final plain = offer.replaceAll('a=rtpmap:63 red/48000/2\r\n', '');
+      expect(preferVoiceRedundancy(plain), plain);
+      final once = preferVoiceRedundancy(offer);
+      expect(preferVoiceRedundancy(once), once);
+    });
+  });
 }

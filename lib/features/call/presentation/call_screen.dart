@@ -776,7 +776,14 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     // What the person on the other end has to be told about, in pills over
     // the buttons. Their microphone is not here: nothing on the wire says it.
     final micNotice = call.active && call.micMuted;
-    final cameraNotice = talking && call.video && remote == null;
+    // Only when there is a picture to miss: ours is on, or theirs came and
+    // went. Two cameras off in a call placed as video said nothing useful.
+    final cameraNotice = talking &&
+        remote == null &&
+        (call.cameraOn || call.theirPictureSeen);
+    // Said to the one whose picture stopped, because only that side knows
+    // why: the other sees a camera gone quiet, as it would for any pause.
+    final pictureNotice = talking && call.cameraOn && call.pictureHeld;
     final cornerSpeaker = flipFirst && call.canUseSpeaker;
     // Only during the conversation. Ringing, the answer button must not be one
     // stray tap from invisible; over, neither must Close — and leaving
@@ -1008,6 +1015,12 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                                           visible: cameraNotice,
                                           icon: Icons.videocam_off_rounded,
                                           text: t.callTheirCameraOff(call.name),
+                                        ),
+                                        _NoticeSlot(
+                                          visible: pictureNotice,
+                                          icon: Icons
+                                              .signal_cellular_alt_1_bar_rounded,
+                                          text: t.callPicturePaused,
                                         ),
                                       ],
                                     ),
@@ -1513,7 +1526,10 @@ class _NoticeSlot extends StatelessWidget {
             ? Padding(
                 key: const ValueKey(true),
                 padding: const EdgeInsets.only(top: 6),
-                child: _Notice(icon: icon, text: text),
+                // Centred over the buttons. SizeTransition aligns its child
+                // to the start edge (AlignmentDirectional(-1, …)), which put
+                // the pill hard left (screenshot, 2026-12-11).
+                child: Center(child: _Notice(icon: icon, text: text)),
               )
             : const SizedBox(key: ValueKey(false), width: double.infinity),
       );

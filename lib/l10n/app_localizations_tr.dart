@@ -4497,6 +4497,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callYourMicOff => 'Mikrofonunuz kapalı';
 
   @override
+  String get callPicturePaused => 'Video duraklatıldı: bağlantı zayıf';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name kamerayı kapattı';
   }

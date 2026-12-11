@@ -1561,5 +1561,6 @@
   "backupAutoNow": "ასლის შექმნა ახლა",
   "backupAutoChangeFolder": "საქაღალდის შეცვლა",
   "callYourMicOff": "თქვენი მიკროფონი გამორთულია",
+  "callPicturePaused": "ვიდეო შეჩერებულია: სუსტი კავშირი",
   "callTheirCameraOff": "{name}: კამერა გამორთულია"
 }

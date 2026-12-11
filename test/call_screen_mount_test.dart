@@ -19,6 +19,8 @@ class _Media implements CallMedia {
   @override
   int get linkBars => 4;
   @override
+  bool get pictureHeld => false;
+  @override
   Stream<CallMediaEvent> get events => _events.stream;
   @override
   Future<String> offer(

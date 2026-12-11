@@ -1561,5 +1561,6 @@
   "backupAutoNow": "Сделать копию сейчас",
   "backupAutoChangeFolder": "Сменить папку",
   "callYourMicOff": "Ваш микрофон выключен",
+  "callPicturePaused": "Видео на паузе: слабая связь",
   "callTheirCameraOff": "Камера {name} выключена"
 }

@@ -1561,5 +1561,6 @@
   "backupAutoNow": "अभी बैकअप लें",
   "backupAutoChangeFolder": "फ़ोल्डर बदलें",
   "callYourMicOff": "आपका माइक बंद है",
+  "callPicturePaused": "वीडियो रुका है: कनेक्शन कमज़ोर है",
   "callTheirCameraOff": "{name} का कैमरा बंद है"
 }

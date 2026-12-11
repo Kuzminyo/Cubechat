@@ -4531,6 +4531,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callYourMicOff => 'Ваш мікрофон вимкнено';
 
   @override
+  String get callPicturePaused => 'Відео на паузі: слабкий зв\'язок';
+
+  @override
   String callTheirCameraOff(String name) {
     return 'Камеру $name вимкнено';
   }

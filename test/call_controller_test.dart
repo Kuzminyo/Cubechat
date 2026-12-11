@@ -21,6 +21,8 @@ class FakeMedia implements CallMedia {
   final controller = StreamController<CallMediaEvent>.broadcast(sync: true);
   @override
   int get linkBars => 0;
+  @override
+  bool get pictureHeld => false;
   bool closed = false;
   bool earlyConnect = false;
 

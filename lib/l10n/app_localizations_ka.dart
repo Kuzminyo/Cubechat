@@ -4499,6 +4499,9 @@ class AppLocalizationsKa extends AppLocalizations {
   String get callYourMicOff => 'თქვენი მიკროფონი გამორთულია';
 
   @override
+  String get callPicturePaused => 'ვიდეო შეჩერებულია: სუსტი კავშირი';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name: კამერა გამორთულია';
   }

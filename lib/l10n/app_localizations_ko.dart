@@ -4369,6 +4369,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callYourMicOff => '내 마이크가 꺼져 있습니다';
 
   @override
+  String get callPicturePaused => '영상 일시 중지: 연결이 약합니다';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name 님의 카메라가 꺼져 있습니다';
   }

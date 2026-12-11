@@ -46,6 +46,44 @@ String markStartsWithCamera(String sdp) => sdp.replaceFirst(
       's=$_videoSessionName',
     );
 
+/// [sdp] with the voice's redundancy (RED, RFC 2198) first among the audio
+/// formats, when WebRTC offers it; unchanged otherwise.
+///
+/// **Voice that survives loss (2026-12-11).** WebRTC sends whichever audio
+/// format the description lists first, and lists Opus first, so RED was
+/// offered by both ends and used by neither. Put first, every voice packet
+/// carries the one before it too: one lost packet in two costs no syllable,
+/// where Opus's own in-band FEC only patches a little. It was asked for
+/// after WhatsApp held up better than cubechat on a blackout's crowded
+/// mobile network. The price is the voice's bytes twice — 32 kbit/s more at
+/// most, beside a picture of up to 800, and still under coturn's 1.02 Mbit/s
+/// per session with headers counted.
+///
+/// No byte of protocol: the SDP is the same text in another order. Each end
+/// sends what the other's description lists first. An old build answering
+/// our offer keeps the offer's order, so both send RED; an old build's own
+/// offer lists Opus first, and that one direction stays Opus. Either way the
+/// receiver decodes it — every build of this WebRTC offers both.
+String preferVoiceRedundancy(String sdp) {
+  final red = RegExp(r'^a=rtpmap:(\d+) red/48000/2\r?$', multiLine: true)
+      .firstMatch(sdp);
+  if (red == null) return sdp;
+  final type = red.group(1)!;
+  final line = RegExp(r'^(m=audio \S+ \S+)((?: \d+)+)(\r?)$', multiLine: true)
+      .firstMatch(sdp);
+  if (line == null) return sdp;
+  final formats = line.group(2)!.trim().split(' ');
+  if (!formats.contains(type) || formats.first == type) return sdp;
+  formats
+    ..remove(type)
+    ..insert(0, type);
+  return sdp.replaceRange(
+    line.start,
+    line.end,
+    '${line.group(1)} ${formats.join(' ')}${line.group(3)}',
+  );
+}
+
 /// The system would not give the call a microphone. Thrown by [CallMedia]
 /// while it prepares, so the call ends as `microphone` and says so.
 class CallMicrophoneUnavailable implements Exception {
@@ -120,6 +158,10 @@ abstract interface class CallMedia {
 
   /// The signal bars: 0 while nothing has been measured, then 2 to 4.
   int get linkBars;
+
+  /// Our picture is paused because the link cannot carry it and the voice
+  /// comes first ([CallNetworkQuality.pictureHeld]). The camera stays open.
+  bool get pictureHeld;
 }
 
 class WebRtcCallMedia implements CallMedia {
@@ -138,6 +180,7 @@ class WebRtcCallMedia implements CallMedia {
   Future<void>? _qualityWork;
   int? _appliedBitrate;
   int _qualityTicks = 0;
+  String? _voiceCodec;
   bool _qualityErrorLogged = false;
   final Map<String, num> _remoteReports = {};
   final _gathered = Completer<void>();
@@ -317,9 +360,11 @@ class WebRtcCallMedia implements CallMedia {
 
   /// What a step of the ladder asks of the link, in bits a second: speech,
   /// plus the picture while our camera is sending.
+  /// A held picture sends nothing, so it asks nothing: the ladder then judges
+  /// the link on the voice alone, which is how it can tell when to resume.
   int _sendBudget(int audioStep) =>
       _voiceCap(audioStep) +
-      (_camera != null
+      (_camera != null && !_quality.pictureHeld
           ? videoLimits(audioStep, relayed: _relayed).bitrate
           : 0);
   num? _framesSeen;
@@ -336,10 +381,16 @@ class WebRtcCallMedia implements CallMedia {
   /// The ladder step ([CallNetworkQuality.bitrate]) the picture's sender was
   /// last limited for; null until it has been.
   int? _videoCappedFor;
+
+  /// Whether the picture's sender is inactive now, as last applied.
+  bool _videoHeld = false;
   bool _videoErrorLogged = false;
 
   @override
   int get linkBars => _quality.bars;
+
+  @override
+  bool get pictureHeld => _videoHeld;
 
   @override
   Stream<CallMediaEvent> get events => _events.stream;
@@ -540,8 +591,12 @@ class WebRtcCallMedia implements CallMedia {
       () => _cameraWanted ? _openCamera() : Future.value(false),
     );
     _checkOpen();
-    final description =
+    final created =
         remote == null ? await peer.createOffer() : await peer.createAnswer();
+    final description = RTCSessionDescription(
+      created.sdp == null ? null : preferVoiceRedundancy(created.sdp!),
+      created.type,
+    );
     await peer.setLocalDescription(description);
     _log('microphone open, local description set '
         '(${watch.elapsedMilliseconds} ms)');
@@ -652,8 +707,23 @@ class WebRtcCallMedia implements CallMedia {
       int? available;
       double? pairRtt;
       num? pairBytes;
+      // Which format our voice actually leaves in — RED or plain Opus, see
+      // [preferVoiceRedundancy] — read off the sender, not assumed.
+      final codecs = <String, String>{};
+      String? voiceCodecId;
       for (final report in reports) {
         final values = report.values;
+        if (report.type == 'codec') {
+          final mime = values['mimeType'];
+          if (mime is String) codecs[report.id] = mime;
+          continue;
+        }
+        if (report.type == 'outbound-rtp' &&
+            (values['kind'] ?? values['mediaType']) == 'audio') {
+          final id = values['codecId'];
+          if (id is String) voiceCodecId = id;
+          continue;
+        }
         if (report.type == 'candidate-pair' &&
             (values['nominated'] == true || values['state'] == 'succeeded')) {
           final sent = values['bytesSent'];
@@ -682,6 +752,11 @@ class WebRtcCallMedia implements CallMedia {
         final roundTrip = values['roundTripTime'];
         if (fraction is num) loss = fraction.toDouble();
         if (roundTrip is num) rtt = roundTrip.toDouble();
+      }
+      final voiceCodec = codecs[voiceCodecId];
+      if (voiceCodec != null && voiceCodec != _voiceCodec) {
+        _voiceCodec = voiceCodec;
+        _log('voice sent as $voiceCodec');
       }
       // RTCP often arrives less frequently than getStats is polled, so a poll
       // counts only with something real in it: a fresh report from the other
@@ -930,7 +1005,10 @@ class WebRtcCallMedia implements CallMedia {
         _log('their picture ${live ? 'started' : 'stopped'}$why');
         _emit(CallMediaEvent.video);
       }
-      if (_videoCappedFor != _quality.bitrate) await _capVideo(peer);
+      if (_videoCappedFor != _quality.bitrate ||
+          _videoHeld != _quality.pictureHeld) {
+        await _capVideo(peer);
+      }
       _videoErrorLogged = false;
     } catch (e) {
       if (!_closed && !_videoErrorLogged) {
@@ -969,7 +1047,12 @@ class WebRtcCallMedia implements CallMedia {
       parameters.degradationPreference = limits.keepSize
           ? RTCDegradationPreference.MAINTAIN_RESOLUTION
           : RTCDegradationPreference.MAINTAIN_FRAMERATE;
+      // A held picture ([CallNetworkQuality.pictureHeld]) is an inactive
+      // encoding: the track stays, the preview goes on, no frame is sent —
+      // and turning it back on needs no new offer, as the camera never does.
+      final held = _quality.pictureHeld;
       for (final encoding in encodings) {
+        encoding.active = !held;
         encoding.maxBitrate = limits.bitrate;
         encoding.maxFramerate = limits.fps;
         encoding.scaleResolutionDownBy = limits.scale;
@@ -978,6 +1061,13 @@ class WebRtcCallMedia implements CallMedia {
           .setParameters(parameters)
           .timeout(const Duration(seconds: 2))) {
         _videoCappedFor = step;
+        if (held != _videoHeld) {
+          _videoHeld = held;
+          _log(held
+              ? 'picture paused: the link cannot carry it, the voice goes on'
+              : 'picture resumed');
+          _emit(CallMediaEvent.video);
+        }
         _log('picture capped at ${limits.bitrate} bps, ${limits.fps} fps, '
             '1/${limits.scale} size${limits.keepSize ? ' held' : ''} '
             '(${_relayed ? 'relayed' : 'direct'})');

@@ -4366,6 +4366,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callYourMicOff => 'マイクがオフです';
 
   @override
+  String get callPicturePaused => 'ビデオ一時停止中：接続が不安定です';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name さんのカメラはオフです';
   }

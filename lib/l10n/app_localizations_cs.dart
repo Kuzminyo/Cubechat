@@ -4512,6 +4512,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callYourMicOff => 'Váš mikrofon je vypnutý';
 
   @override
+  String get callPicturePaused => 'Video pozastaveno: slabé připojení';
+
+  @override
   String callTheirCameraOff(String name) {
     return 'Kamera uživatele $name je vypnutá';
   }

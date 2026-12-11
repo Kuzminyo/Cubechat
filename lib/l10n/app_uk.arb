@@ -1546,5 +1546,6 @@
   "backupAutoNow": "Копіювати зараз",
   "backupAutoChangeFolder": "Змінити теку",
   "callYourMicOff": "Ваш мікрофон вимкнено",
+  "callPicturePaused": "Відео на паузі: слабкий зв'язок",
   "callTheirCameraOff": "Камеру {name} вимкнено"
 }

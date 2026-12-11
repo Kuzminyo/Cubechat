@@ -4525,6 +4525,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callYourMicOff => 'Il tuo microfono è spento';
 
   @override
+  String get callPicturePaused => 'Video in pausa: connessione debole';
+
+  @override
   String callTheirCameraOff(String name) {
     return 'La fotocamera di $name è spenta';
   }

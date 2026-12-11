@@ -1561,5 +1561,6 @@
   "backupAutoNow": "Şimdi yedekle",
   "backupAutoChangeFolder": "Klasörü değiştir",
   "callYourMicOff": "Mikrofonunuz kapalı",
+  "callPicturePaused": "Video duraklatıldı: bağlantı zayıf",
   "callTheirCameraOff": "{name} kamerayı kapattı"
 }

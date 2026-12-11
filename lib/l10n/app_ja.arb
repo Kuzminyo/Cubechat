@@ -1561,5 +1561,6 @@
   "backupAutoNow": "今すぐバックアップ",
   "backupAutoChangeFolder": "フォルダを変更",
   "callYourMicOff": "マイクがオフです",
+  "callPicturePaused": "ビデオ一時停止中：接続が不安定です",
   "callTheirCameraOff": "{name} さんのカメラはオフです"
 }

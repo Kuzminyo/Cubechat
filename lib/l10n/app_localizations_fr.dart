@@ -4535,6 +4535,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callYourMicOff => 'Votre micro est coupé';
 
   @override
+  String get callPicturePaused => 'Vidéo en pause : connexion faible';
+
+  @override
   String callTheirCameraOff(String name) {
     return 'La caméra de $name est coupée';
   }

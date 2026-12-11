@@ -4312,6 +4312,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callYourMicOff => '你的麦克风已关闭';
 
   @override
+  String get callPicturePaused => '视频已暂停：网络较弱';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name 的摄像头已关闭';
   }

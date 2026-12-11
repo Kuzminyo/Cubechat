@@ -4550,6 +4550,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get callYourMicOff => 'Ваш микрофон выключен';
 
   @override
+  String get callPicturePaused => 'Видео на паузе: слабая связь';
+
+  @override
   String callTheirCameraOff(String name) {
     return 'Камера $name выключена';
   }

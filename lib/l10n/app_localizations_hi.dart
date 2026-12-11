@@ -4483,6 +4483,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callYourMicOff => 'आपका माइक बंद है';
 
   @override
+  String get callPicturePaused => 'वीडियो रुका है: कनेक्शन कमज़ोर है';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name का कैमरा बंद है';
   }

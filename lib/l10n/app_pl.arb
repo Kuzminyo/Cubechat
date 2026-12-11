@@ -1561,5 +1561,6 @@
   "backupAutoNow": "Utwórz kopię teraz",
   "backupAutoChangeFolder": "Zmień folder",
   "callYourMicOff": "Twój mikrofon jest wyłączony",
+  "callPicturePaused": "Wideo wstrzymane: słabe połączenie",
   "callTheirCameraOff": "{name} ma wyłączoną kamerę"
 }

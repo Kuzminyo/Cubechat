@@ -1561,5 +1561,6 @@
   "backupAutoNow": "Fă backup acum",
   "backupAutoChangeFolder": "Schimbă dosarul",
   "callYourMicOff": "Microfonul tău e oprit",
+  "callPicturePaused": "Video în pauză: conexiune slabă",
   "callTheirCameraOff": "Camera lui {name} e oprită"
 }

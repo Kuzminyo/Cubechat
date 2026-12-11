@@ -4547,6 +4547,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callYourMicOff => 'Microfonul tău e oprit';
 
   @override
+  String get callPicturePaused => 'Video în pauză: conexiune slabă';
+
+  @override
   String callTheirCameraOff(String name) {
     return 'Camera lui $name e oprită';
   }

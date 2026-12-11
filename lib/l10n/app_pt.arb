@@ -1561,5 +1561,6 @@
   "backupAutoNow": "Fazer backup agora",
   "backupAutoChangeFolder": "Trocar pasta",
   "callYourMicOff": "Seu microfone está desligado",
+  "callPicturePaused": "Vídeo pausado: conexão fraca",
   "callTheirCameraOff": "A câmera de {name} está desligada"
 }

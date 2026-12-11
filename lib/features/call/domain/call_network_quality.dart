@@ -52,6 +52,48 @@ class CallNetworkQuality {
     if (available != null && available <= 0) available = null;
     if (budget != null && budget <= 0) budget = null;
     if (loss != null || rtt != null || available != null) _measured = true;
+    final judged = _grace == 0;
+    // The poll that drops to the bottom is the picture's first chance at the
+    // bottom budget, not evidence that it cannot carry it.
+    final wasAtBottom = bitrate <= bottom;
+    _step(loss: loss, rtt: rtt, available: available, budget: budget);
+    final severe = (loss != null && loss >= 0.08) ||
+        (rtt != null && rtt >= 0.6) ||
+        (judged &&
+            available != null &&
+            budget != null &&
+            available < budget * _shortOfBudget);
+    if (bitrate > bottom) {
+      _severeAtBottom = 0;
+      pictureHeld = false;
+    } else if (severe && wasAtBottom) {
+      if (++_severeAtBottom >= _holdPictureAfter) pictureHeld = true;
+    } else {
+      _severeAtBottom = 0;
+    }
+  }
+
+  /// The lowest step.
+  static const int bottom = 16000;
+
+  /// Whether our picture should stop going out for now — WhatsApp's "video
+  /// paused, poor connection" (2026-12-11, asked for after WhatsApp held up
+  /// better than cubechat on a blackout's crowded mobile network). Set when
+  /// the link is still in trouble after the picture has already stepped to
+  /// the bottom: [_holdPictureAfter] polls in a row of heavy loss, a long
+  /// round trip, or an estimate short even of the bottom step's budget. The
+  /// voice then has the link to itself. Cleared only when the ladder climbs
+  /// off the bottom — eight healthy polls, judged on the voice's budget
+  /// alone — so a picture that comes back is one the link has shown it can
+  /// carry, and the pause does not flicker.
+  bool pictureHeld = false;
+  int _severeAtBottom = 0;
+
+  /// Three polls of 3 s: long enough that one bad burst does not blank the
+  /// picture, short enough that the voice is not starved for long.
+  static const int _holdPictureAfter = 3;
+
+  void _step({double? loss, double? rtt, int? available, int? budget}) {
     var target = (loss != null && loss >= 0.08) || (rtt != null && rtt >= 0.6)
         ? 16000
         : (loss != null && loss >= 0.03) || (rtt != null && rtt >= 0.3)

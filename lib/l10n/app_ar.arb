@@ -1561,5 +1561,6 @@
   "backupAutoNow": "نسخ احتياطي الآن",
   "backupAutoChangeFolder": "تغيير المجلد",
   "callYourMicOff": "الميكروفون لديك مغلق",
+  "callPicturePaused": "الفيديو متوقف مؤقتًا: الاتصال ضعيف",
   "callTheirCameraOff": "كاميرا {name} مغلقة"
 }

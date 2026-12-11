@@ -4567,6 +4567,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callYourMicOff => 'Twój mikrofon jest wyłączony';
 
   @override
+  String get callPicturePaused => 'Wideo wstrzymane: słabe połączenie';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name ma wyłączoną kamerę';
   }

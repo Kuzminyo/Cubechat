@@ -1561,5 +1561,6 @@
   "backupAutoNow": "Zálohovat teď",
   "backupAutoChangeFolder": "Změnit složku",
   "callYourMicOff": "Váš mikrofon je vypnutý",
+  "callPicturePaused": "Video pozastaveno: slabé připojení",
   "callTheirCameraOff": "Kamera uživatele {name} je vypnutá"
 }

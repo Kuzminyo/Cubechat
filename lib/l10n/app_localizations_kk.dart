@@ -4503,6 +4503,9 @@ class AppLocalizationsKk extends AppLocalizations {
   String get callYourMicOff => 'Микрофоныңыз өшірулі';
 
   @override
+  String get callPicturePaused => 'Бейне кідіртілді: байланыс әлсіз';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name: камера өшірулі';
   }

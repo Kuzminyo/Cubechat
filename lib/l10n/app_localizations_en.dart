@@ -4486,6 +4486,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callYourMicOff => 'Your microphone is off';
 
   @override
+  String get callPicturePaused => 'Video paused: weak connection';
+
+  @override
   String callTheirCameraOff(String name) {
     return '$name\'s camera is off';
   }

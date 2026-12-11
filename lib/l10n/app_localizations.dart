@@ -7818,6 +7818,12 @@ abstract class AppLocalizations {
   /// **'Your microphone is off'**
   String get callYourMicOff;
 
+  /// Pill on the call screen while our camera's picture is not sent because the connection is too weak; the voice continues.
+  ///
+  /// In en, this message translates to:
+  /// **'Video paused: weak connection'**
+  String get callPicturePaused;
+
   /// No description provided for @callTheirCameraOff.
   ///
   /// In en, this message translates to:

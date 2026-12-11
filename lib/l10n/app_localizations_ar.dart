@@ -4578,6 +4578,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callYourMicOff => 'الميكروفون لديك مغلق';
 
   @override
+  String get callPicturePaused => 'الفيديو متوقف مؤقتًا: الاتصال ضعيف';
+
+  @override
   String callTheirCameraOff(String name) {
     return 'كاميرا $name مغلقة';
   }

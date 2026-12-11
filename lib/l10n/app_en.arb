@@ -2137,6 +2137,10 @@
   "backupAutoNow": "Back up now",
   "backupAutoChangeFolder": "Change folder",
   "callYourMicOff": "Your microphone is off",
+  "callPicturePaused": "Video paused: weak connection",
+  "@callPicturePaused": {
+    "description": "Pill on the call screen while our camera's picture is not sent because the connection is too weak; the voice continues."
+  },
   "callTheirCameraOff": "{name}'s camera is off",
   "@callTheirCameraOff": {
     "placeholders": {

@@ -4524,6 +4524,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get callYourMicOff => 'Seu microfone está desligado';
 
   @override
+  String get callPicturePaused => 'Vídeo pausado: conexão fraca';
+
+  @override
   String callTheirCameraOff(String name) {
     return 'A câmera de $name está desligada';
   }

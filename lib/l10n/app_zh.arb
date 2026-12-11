@@ -1561,5 +1561,6 @@
   "backupAutoNow": "立即备份",
   "backupAutoChangeFolder": "更换文件夹",
   "callYourMicOff": "你的麦克风已关闭",
+  "callPicturePaused": "视频已暂停：网络较弱",
   "callTheirCameraOff": "{name} 的摄像头已关闭"
 }

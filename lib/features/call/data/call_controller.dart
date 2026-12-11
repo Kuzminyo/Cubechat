@@ -179,6 +179,13 @@ class CallController extends ChangeNotifier {
   /// Whether a picture was seen in this call, from either side — for the
   /// history line, which calls it a video call.
   bool _hadVideo = false;
+
+  /// Whether their picture has arrived at any point of this call. "Their
+  /// camera is off" is said only when there is a picture to miss — ours on,
+  /// or theirs seen and gone — not in a video call where neither side has
+  /// shown one (asked for, 2026-12-11).
+  bool get theirPictureSeen => _theirPictureSeen;
+  bool _theirPictureSeen = false;
   bool _disposed = false;
   bool _connected = false;
   bool _changingMute = false;
@@ -223,6 +230,10 @@ class CallController extends ChangeNotifier {
   /// The signal bars beside the clock — see [CallMedia.linkBars].
   int get linkBars => _media?.linkBars ?? 0;
 
+  /// Our picture is paused for a link too weak to carry it — see
+  /// [CallMedia.pictureHeld]. The camera and the preview stay on.
+  bool get pictureHeld => _media?.pictureHeld ?? false;
+
   /// For mirroring the preview on a computer: a front camera is shown the way
   /// a mirror shows a face, a back one the way it is. A phone's front frames
   /// arrive mirrored already (see the call screen's `mirrorHere`).
@@ -256,6 +267,7 @@ class CallController extends ChangeNotifier {
     if (phase == CallPhase.talking && (cameraOn || remoteVideo != null)) {
       _hadVideo = true;
     }
+    if (remoteVideo != null) _theirPictureSeen = true;
     _updateRinging();
     _updateOngoing();
     _updateNearEar();
@@ -762,6 +774,7 @@ class CallController extends ChangeNotifier {
     speakerOn = video;
     this.video = video;
     _hadVideo = false;
+    _theirPictureSeen = false;
     cameraOn = video;
     audioRoute = null;
     _selectedAudioRouteId = null;
@@ -996,6 +1009,7 @@ class CallController extends ChangeNotifier {
         video = sdpStartsWithCamera(signal.sdp!);
         cameraOn = video;
         _hadVideo = false;
+        _theirPictureSeen = false;
         audioRoute = null;
         _selectedAudioRouteId = null;
         audioRoutes = const [];
