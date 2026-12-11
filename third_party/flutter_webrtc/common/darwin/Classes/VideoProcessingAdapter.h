@@ -20,4 +20,10 @@
 /// picture holds still when the phone tilts".
 @property(nonatomic, assign) BOOL holdsPortrait;
 
+/// CubeChat: a front-lens frame leaves mirrored, the way its own preview
+/// shows it, so the other side sees what the sender sees. Only with
+/// [holdsPortrait]. See CUBECHAT_PATCH.md, "The selfie leaves as the sender
+/// sees it".
+@property(nonatomic, assign) BOOL mirrorsFront;
+
 @end

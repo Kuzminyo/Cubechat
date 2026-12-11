@@ -657,8 +657,17 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     final swap = _swapped && remote != null && local != null;
     final big = swap ? local : (remote ?? local);
     final small = swap ? remote : (remote != null ? local : null);
-    final mirrorBig = identical(big, local) && call.frontCamera;
-    final mirrorSmall = identical(small, local) && call.frontCamera;
+    // On a phone the front lens's frames already leave mirrored — the
+    // vendored flutter_webrtc flips them at the source, so the other side
+    // sees the face its sender sees — and the preview draws them as they
+    // are. Mirroring here instead went by [CallController.frontCamera],
+    // which turns over when the flip *finishes*, while the renderer still
+    // held the old lens's last frame: the rear picture showed mirrored for
+    // about a second on every flip back (screen recording, 2026-12-11).
+    // A computer's webcam is not flipped at the source, so it is here.
+    final mirrorHere = !PlatformInfo.isMobile && call.frontCamera;
+    final mirrorBig = identical(big, local) && mirrorHere;
+    final mirrorSmall = identical(small, local) && mirrorHere;
     final status = call.preparing
         ? t.callPreparing
         : switch (call.phase) {
@@ -1024,7 +1033,8 @@ class _CallScreenState extends ConsumerState<CallScreen> {
           // The second picture, small, in the bottom corner over the buttons
           // — where Telegram keeps it (screenshots, 2026-11-09) — following
           // them down when they go. A front camera is mirrored, the way a
-          // face is used to seeing itself. A tap swaps it with the big one.
+          // face is used to seeing itself — on a phone by the frames
+          // themselves (see mirrorHere). A tap swaps it with the big one.
           if (small != null)
             AnimatedPositioned(
               duration: AppMotion.duration(

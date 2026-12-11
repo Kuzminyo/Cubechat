@@ -2,9 +2,35 @@ package com.cloudwebrtc.webrtc;
 
 import android.util.Log;
 
+import com.cloudwebrtc.webrtc.video.LocalVideoTrack;
+
+import org.webrtc.CameraEnumerator;
 import org.webrtc.CameraVideoCapturer;
 
-class CameraEventsHandler implements CameraVideoCapturer.CameraEventsHandler {
+class CameraEventsHandler implements CameraVideoCapturer.CameraEventsHandler, LocalVideoTrack.FrontLens {
+    // CubeChat: which lens is open, for mirroring the selfie at the source
+    // (LocalVideoTrack). Set in onCameraOpening, which CameraCapturer calls on
+    // its camera thread — the thread the frames arrive on — after the old
+    // session has stopped and before the new one's first frame. So it turns
+    // over exactly between the last frame of one lens and the first of the
+    // other. See CUBECHAT_PATCH.md, "The selfie leaves as the sender sees it".
+    private final CameraEnumerator enumerator;
+    private volatile boolean front;
+
+    CameraEventsHandler(CameraEnumerator enumerator) {
+        this.enumerator = enumerator;
+    }
+
+    /** The lens the capturer was created on, before any opening is reported. */
+    void startsOn(String cameraName) {
+        front = enumerator.isFrontFacing(cameraName);
+    }
+
+    @Override
+    public boolean isFront() {
+        return front;
+    }
+
     public enum CameraState {
         NEW,
         OPENING,
@@ -65,6 +91,7 @@ class CameraEventsHandler implements CameraVideoCapturer.CameraEventsHandler {
     @Override
     public void onCameraOpening(String cameraName) {
         Log.d(TAG, String.format("CameraEventsHandler.onCameraOpening: cameraName=%s", cameraName));
+        front = enumerator.isFrontFacing(cameraName);
         state = CameraState.OPENING;
     }
 

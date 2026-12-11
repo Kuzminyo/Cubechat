@@ -490,6 +490,8 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
 #if TARGET_OS_IPHONE
     // CubeChat: the interface is portrait-only, so the picture is too.
     videoProcessingAdapter.holdsPortrait = YES;
+    // CubeChat: and the selfie leaves as its sender sees it.
+    videoProcessingAdapter.mirrorsFront = YES;
 #endif
     self.videoCapturer = [[RTCCameraVideoCapturer alloc] initWithDelegate:videoProcessingAdapter];
       

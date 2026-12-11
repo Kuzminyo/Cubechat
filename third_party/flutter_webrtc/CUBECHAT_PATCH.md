@@ -89,9 +89,40 @@ Not measured on a phone yet: the latency standard stabilization adds, and
 whether the front lens of a given iPhone offers it at 720p (the log says
 `cubechat: video stabilization …` either way).
 
+## The selfie leaves as the sender sees it (2026-12-11)
+
+Android, and iOS in `ios/Classes/` plus the identical `common/darwin/Classes/`
+(inside `TARGET_OS_IPHONE`; the Mac and Windows are untouched and the call
+screen still mirrors a computer's preview itself).
+
+The preview was mirrored in Flutter (`RTCVideoView.mirror`) while the frames
+left as the true view, so the other side saw a face the sender never sees —
+asked to be the same picture on both ends. And the Flutter flag turned over
+when `switchCamera` *finished*, while the renderer still held the old lens's
+last frame: on every flip back to the front, the rear picture showed mirrored
+for about a second (screen recording, 2026-12-11). Now the front lens's frames
+are mirrored at the source and both the preview and the encoder take them as
+they are, so the mirror changes with the very frame the lens does.
+
+- **Android** — `LocalVideoTrack.mirrorFrontLens`, given the track's
+  `CameraEventsHandler`, which learns the lens in `onCameraOpening`. That runs
+  on the camera thread, the frames' thread, after the old session stopped and
+  before the new one's first frame (checked in the 125.6422.03 AAR's
+  `CameraCapturer`), so the answer is exact per frame. The mirror is a texture
+  matrix (`TextureBufferImpl.applyTransformMatrix`, which retains; released
+  after the sink), no pixel copy; across the buffer's height at rotation
+  90/270, its width at 0/180.
+- **iOS** — `VideoProcessingAdapter.mirrorsFront`, set beside `holdsPortrait`.
+  The lens is read from the capture session's input for each frame; the
+  pixels are a row-reversed copy of the NV12 planes into a pooled buffer (the
+  frame is shown at `_90`, so the screen's horizontal is the buffer's
+  vertical). A memcpy of ~1.4 MB per 720p frame; not measured on a phone.
+
+Old builds on the other end simply receive the mirrored picture.
+
 ## Upgrading
 
-Take the new version from the pub cache, reapply all six changes (including
+Take the new version from the pub cache, reapply all seven changes (including
 the Windows and macOS trees above, from the new version), and check:
 
 ```bash

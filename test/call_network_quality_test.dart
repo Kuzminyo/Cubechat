@@ -126,10 +126,29 @@ void main() {
     expect(low.scale, greaterThan(reduced.scale));
   });
 
+  test('a weak link holds the size and lets the frames give', () {
+    // 2026-12-11: holding 30 fps on the middle step sent 320x180. Only the
+    // top step may trade size for frames.
+    for (final relayed in [true, false]) {
+      expect(
+        WebRtcCallMedia.videoLimits(32000, relayed: relayed).keepSize,
+        isFalse,
+      );
+      expect(
+        WebRtcCallMedia.videoLimits(24000, relayed: relayed).keepSize,
+        isTrue,
+      );
+      expect(
+        WebRtcCallMedia.videoLimits(16000, relayed: relayed).keepSize,
+        isTrue,
+      );
+    }
+  });
+
   test('no step of the picture makes the encoder work harder than the top', () {
     // The encoder's cost is pixels a second; frames were raised on the lower
     // steps on the promise that this never exceeds a good link's 720p30.
-    double work(({int bitrate, int fps, double scale}) l) =>
+    double work(({int bitrate, int fps, double scale, bool keepSize}) l) =>
         (1280 / l.scale) * (720 / l.scale) * l.fps;
     for (final relayed in [true, false]) {
       final top = work(WebRtcCallMedia.videoLimits(32000, relayed: relayed));

@@ -728,7 +728,7 @@ public class GetUserMediaImpl {
         String facingMode = getFacingMode(videoConstraintsMap);
         isFacing = facingMode == null || !facingMode.equals("environment");
         String deviceId = getSourceIdConstraint(videoConstraintsMap);
-        CameraEventsHandler cameraEventsHandler = new CameraEventsHandler();
+        CameraEventsHandler cameraEventsHandler = new CameraEventsHandler(cameraEnumerator);
         Pair<String, VideoCapturer> result = createVideoCapturer(cameraEnumerator, isFacing, deviceId, cameraEventsHandler);
 
         if (result == null) {
@@ -736,6 +736,7 @@ public class GetUserMediaImpl {
         }
 
         deviceId = result.first;
+        cameraEventsHandler.startsOn(deviceId);
         VideoCapturer videoCapturer = result.second;
 
         if (facingMode == null && cameraEnumerator.isFrontFacing(deviceId)) {
@@ -823,6 +824,8 @@ public class GetUserMediaImpl {
         mediaStream.addTrack(track);
 
         LocalVideoTrack localVideoTrack = new LocalVideoTrack(track);
+        // CubeChat: the selfie leaves as its sender sees it.
+        localVideoTrack.mirrorFrontLens(cameraEventsHandler);
         videoSource.setVideoProcessor(localVideoTrack);
 
         stateProvider.putLocalTrack(track.id(),localVideoTrack);

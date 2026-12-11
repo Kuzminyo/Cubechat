@@ -195,15 +195,43 @@ class WebRtcCallMedia implements CallMedia {
   /// by a fifth on the middle step (0.037 → 0.029 bit/px); WebRTC, held to
   /// the frame rate by [_capVideo], answers that with fewer pixels rather
   /// than fewer frames. The test pins the bound.
-  static ({int bitrate, int fps, double scale}) videoLimits(
+  ///
+  /// **But not below the size of the step (2026-12-11, [keepSize]).** "Fewer
+  /// pixels rather than fewer frames" had no floor: on the middle step's
+  /// 360 kbit/s WebRTC held 30 fps by sending 320x180 ("picture made by
+  /// libvpx: 320x180 at 26.0 fps, limited by bandwidth", 2026-12-11 log),
+  /// stretched over a whole phone screen — "very pixelated", and worse than
+  /// WhatsApp on the same weak internet. Every call starts there, too: the
+  /// link estimate begins near 300 kbit/s, the ladder drops to the middle
+  /// step at once and took 23 s to climb back. So on the two reduced steps
+  /// the size is the step's own (480p, 360p) and held, and it is the frames
+  /// that give when the bits run short; the fps above stays a ceiling. A good
+  /// link is untouched: the top step still keeps its frames, where giving a
+  /// little size costs nothing anyone sees.
+  static ({int bitrate, int fps, double scale, bool keepSize}) videoLimits(
     int audioStep, {
     required bool relayed,
   }) {
     final ceiling = relayed ? videoMaxBitrate : videoDirectMaxBitrate;
     return switch (audioStep) {
-      32000 => (bitrate: ceiling, fps: videoMaxFramerate, scale: 1.0),
-      24000 => (bitrate: ceiling * 45 ~/ 100, fps: 30, scale: 1.5),
-      _ => (bitrate: ceiling * 20 ~/ 100, fps: 20, scale: 2.0),
+      32000 => (
+          bitrate: ceiling,
+          fps: videoMaxFramerate,
+          scale: 1.0,
+          keepSize: false,
+        ),
+      24000 => (
+          bitrate: ceiling * 45 ~/ 100,
+          fps: 30,
+          scale: 1.5,
+          keepSize: true,
+        ),
+      _ => (
+          bitrate: ceiling * 20 ~/ 100,
+          fps: 20,
+          scale: 2.0,
+          keepSize: true,
+        ),
     };
   }
 
@@ -238,6 +266,9 @@ class WebRtcCallMedia implements CallMedia {
 
   /// What the phone's encoder is doing for our picture, as last logged.
   String? _pictureWork;
+  String? _pictureSize;
+  int _picturePollsSinceLine = 0;
+  static const int _pictureSizePolls = 10;
 
   /// One line whenever how our picture is made changes: which encoder (a
   /// hardware one — MediaCodec, VideoToolbox — or libvpx/OpenH264 in
@@ -246,13 +277,26 @@ class WebRtcCallMedia implements CallMedia {
   /// answer "it heats during a video call" with a measurement rather than a
   /// guess; the size and rate are left out of the comparison, so a picture
   /// stepping with the link does not write a line a second.
+  ///
+  /// The size and rate do write a line when they change, but at most one
+  /// every [_pictureSizePolls] polls: the 2026-12-11 log said 320x180 once,
+  /// at the start, and nothing after, so "it is very pixelated" could not be
+  /// told from the start of the call or the whole of it.
   void _notePictureWork(Map<dynamic, dynamic> values) {
     final encoder = values['encoderImplementation'];
     final limit = values['qualityLimitationReason'];
     if (encoder == null) return;
     final key = '$encoder|$limit';
-    if (key == _pictureWork) return;
+    final size = '${values['frameWidth']}x${values['frameHeight']}';
+    _picturePollsSinceLine++;
+    if (key == _pictureWork) {
+      if (size == _pictureSize || _picturePollsSinceLine < _pictureSizePolls) {
+        return;
+      }
+    }
     _pictureWork = key;
+    _pictureSize = size;
+    _picturePollsSinceLine = 0;
     _log('picture made by $encoder: '
         '${values['frameWidth']}x${values['frameHeight']} '
         'at ${values['framesPerSecond']} fps, limited by $limit');
@@ -903,10 +947,14 @@ class WebRtcCallMedia implements CallMedia {
       // fps once it has stepped to 640x480 in its own default table. With
       // our relayed ceiling that limit is often met, and the result was a
       // picture that stuttered rather than softened. Keep the frames; let
-      // the size give. Both native sides of the vendored plugin read it
-      // (`updateRtpParameters` on Android, `updateRtpParameters:` on iOS).
-      parameters.degradationPreference =
-          RTCDegradationPreference.MAINTAIN_FRAMERATE;
+      // the size give — on a good link. On a reduced step the size is held
+      // and the frames give instead ([videoLimits], `keepSize`): unbounded,
+      // "let the size give" went to 320x180. Both native sides of the
+      // vendored plugin read it (`updateRtpParameters` on Android,
+      // `updateRtpParameters:` on iOS).
+      parameters.degradationPreference = limits.keepSize
+          ? RTCDegradationPreference.MAINTAIN_RESOLUTION
+          : RTCDegradationPreference.MAINTAIN_FRAMERATE;
       for (final encoding in encodings) {
         encoding.maxBitrate = limits.bitrate;
         encoding.maxFramerate = limits.fps;
@@ -917,7 +965,8 @@ class WebRtcCallMedia implements CallMedia {
           .timeout(const Duration(seconds: 2))) {
         _videoCappedFor = step;
         _log('picture capped at ${limits.bitrate} bps, ${limits.fps} fps, '
-            '1/${limits.scale} size (${_relayed ? 'relayed' : 'direct'})');
+            '1/${limits.scale} size${limits.keepSize ? ' held' : ''} '
+            '(${_relayed ? 'relayed' : 'direct'})');
       }
       return;
     }

@@ -223,8 +223,9 @@ class CallController extends ChangeNotifier {
   /// The signal bars beside the clock — see [CallMedia.linkBars].
   int get linkBars => _media?.linkBars ?? 0;
 
-  /// For mirroring the preview: a front camera is shown the way a mirror
-  /// shows a face, a back one the way it is.
+  /// For mirroring the preview on a computer: a front camera is shown the way
+  /// a mirror shows a face, a back one the way it is. A phone's front frames
+  /// arrive mirrored already (see the call screen's `mirrorHere`).
   bool get frontCamera => _media?.frontCamera ?? true;
   Uint8List? get avatar => peerId == null ? null : peerAvatar?.call(peerId!);
 
