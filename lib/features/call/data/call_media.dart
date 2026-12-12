@@ -84,6 +84,53 @@ String preferVoiceRedundancy(String sdp) {
   );
 }
 
+/// [sdp] with H.264 first among the picture's formats, when both WebRTC
+/// builds can make it; unchanged otherwise.
+///
+/// **The picture made by the phone's video chip (2026-12-12).** WebRTC lists
+/// VP8 first, and the 2026-12-11 log showed what that costs: "picture made
+/// by libvpx", VP8 encoded on the CPU, on Android and on iPhone alike — iOS
+/// has no hardware VP8 at all, and the Android phone in that log had none
+/// either. H.264 is the format every phone of the last decade encodes in
+/// hardware (MediaCodec, VideoToolbox), the same block the camera app records
+/// with: the CPU does a fraction of the work, the phone runs cooler and the
+/// battery lasts longer in a video call, and a busy or hot phone no longer
+/// lowers the picture with "limited by cpu".
+///
+/// WebRTC only offers a format it can encode, so nothing is forced on a phone
+/// without it: Android's factory lists H.264 only for a hardware encoder
+/// (`HardwareVideoEncoderFactory`: any on API 29+, Qualcomm and Exynos
+/// before), the Android library carries no software H.264 (no OpenH264
+/// symbol in `libjingle_peerconnection_so.so`, 125.6422.03), and such a phone
+/// keeps VP8 on CPU as before. The one software H.264 is Windows' library
+/// (OpenH264 in `libwebrtc.dll`): a computer in a call with a phone encodes
+/// with it instead of libvpx, on a CPU that is rarely what limits it. The
+/// order among the H.264 entries — profiles, packetisation modes — is
+/// WebRTC's own, kept as it was.
+///
+/// No byte of protocol, exactly like [preferVoiceRedundancy]: the same text
+/// in another order, and every build decodes both formats.
+String preferHardwarePicture(String sdp) {
+  final types = RegExp(r'^a=rtpmap:(\d+) H264/90000\r?$', multiLine: true)
+      .allMatches(sdp)
+      .map((m) => m.group(1)!)
+      .toList();
+  if (types.isEmpty) return sdp;
+  final line = RegExp(r'^(m=video \S+ \S+)((?: \d+)+)(\r?)$', multiLine: true)
+      .firstMatch(sdp);
+  if (line == null) return sdp;
+  final formats = line.group(2)!.trim().split(' ');
+  final h264 = formats.where(types.contains).toList();
+  if (h264.isEmpty) return sdp;
+  final reordered = [...h264, ...formats.where((f) => !types.contains(f))];
+  if (reordered.join(' ') == formats.join(' ')) return sdp;
+  return sdp.replaceRange(
+    line.start,
+    line.end,
+    '${line.group(1)} ${reordered.join(' ')}${line.group(3)}',
+  );
+}
+
 /// The system would not give the call a microphone. Thrown by [CallMedia]
 /// while it prepares, so the call ends as `microphone` and says so.
 class CallMicrophoneUnavailable implements Exception {
@@ -325,11 +372,20 @@ class WebRtcCallMedia implements CallMedia {
   /// every [_pictureSizePolls] polls: the 2026-12-11 log said 320x180 once,
   /// at the start, and nothing after, so "it is very pixelated" could not be
   /// told from the start of the call or the whole of it.
-  void _notePictureWork(Map<dynamic, dynamic> values) {
+  void _notePictureWork(Map<dynamic, dynamic> values, Object? codec) {
     final encoder = values['encoderImplementation'];
     final limit = values['qualityLimitationReason'];
     if (encoder == null) return;
-    final key = '$encoder|$limit';
+    // Whether [preferHardwarePicture] reached the chip is read here, not
+    // assumed: the format, and WebRTC's own word on whether the encoder is
+    // the power-efficient (hardware) one, where this build reports it.
+    final chip = values['powerEfficientEncoder'];
+    final made = [
+      if (codec != null) '$codec',
+      if (chip == true) 'hardware',
+      if (chip == false) 'software',
+    ].join(', ');
+    final key = '$encoder|$limit|$made';
     final size = '${values['frameWidth']}x${values['frameHeight']}';
     _picturePollsSinceLine++;
     if (key == _pictureWork) {
@@ -340,7 +396,7 @@ class WebRtcCallMedia implements CallMedia {
     _pictureWork = key;
     _pictureSize = size;
     _picturePollsSinceLine = 0;
-    _log('picture made by $encoder: '
+    _log('picture made by $encoder${made.isEmpty ? '' : ' ($made)'}: '
         '${values['frameWidth']}x${values['frameHeight']} '
         'at ${values['framesPerSecond']} fps, limited by $limit');
   }
@@ -594,7 +650,9 @@ class WebRtcCallMedia implements CallMedia {
     final created =
         remote == null ? await peer.createOffer() : await peer.createAnswer();
     final description = RTCSessionDescription(
-      created.sdp == null ? null : preferVoiceRedundancy(created.sdp!),
+      created.sdp == null
+          ? null
+          : preferHardwarePicture(preferVoiceRedundancy(created.sdp!)),
       created.type,
     );
     await peer.setLocalDescription(description);
@@ -966,11 +1024,15 @@ class WebRtcCallMedia implements CallMedia {
       if (_closed) return;
       num? frames;
       Map<dynamic, dynamic>? inbound;
+      final codecs = {
+        for (final report in reports)
+          if (report.type == 'codec') report.id: report.values['mimeType'],
+      };
       for (final report in reports) {
         final values = report.values;
         if (report.type == 'outbound-rtp' &&
             (values['kind'] ?? values['mediaType']) == 'video') {
-          _notePictureWork(values);
+          _notePictureWork(values, codecs[values['codecId']]);
           continue;
         }
         if (report.type != 'inbound-rtp' ||
@@ -1001,7 +1063,10 @@ class WebRtcCallMedia implements CallMedia {
                 'pli ${inbound['pliCount']}, '
                 'freezes ${inbound['freezeCount']}, '
                 'decoder ${inbound['decoderImplementation']})'
-            : '';
+            : live && inbound != null
+                ? ' (${codecs[inbound['codecId']] ?? 'format unknown'}, '
+                    'decoder ${inbound['decoderImplementation']})'
+                : '';
         _log('their picture ${live ? 'started' : 'stopped'}$why');
         _emit(CallMediaEvent.video);
       }

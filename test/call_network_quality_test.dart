@@ -238,4 +238,56 @@ void main() {
       expect(preferVoiceRedundancy(once), once);
     });
   });
+
+  group('the picture made in hardware', () {
+    // The shape WebRTC offers: VP8 and VP9 first, two H.264 profiles later,
+    // each with its retransmission format.
+    const offer = 'v=0\r\n'
+        'm=audio 9 UDP/TLS/RTP/SAVPF 111 63\r\n'
+        'a=rtpmap:111 opus/48000/2\r\n'
+        'm=video 9 UDP/TLS/RTP/SAVPF 96 97 98 99 100 101 102 103\r\n'
+        'a=rtpmap:96 VP8/90000\r\n'
+        'a=rtpmap:97 rtx/90000\r\n'
+        'a=rtpmap:98 VP9/90000\r\n'
+        'a=rtpmap:99 rtx/90000\r\n'
+        'a=rtpmap:100 H264/90000\r\n'
+        'a=fmtp:100 profile-level-id=640c1f;packetization-mode=1\r\n'
+        'a=rtpmap:101 rtx/90000\r\n'
+        'a=rtpmap:102 H264/90000\r\n'
+        'a=fmtp:102 profile-level-id=42e01f;packetization-mode=1\r\n'
+        'a=rtpmap:103 rtx/90000\r\n';
+
+    test('H.264 goes first, in WebRTC order, the rest kept as it was', () {
+      final out = preferHardwarePicture(offer);
+      expect(
+        out,
+        contains('m=video 9 UDP/TLS/RTP/SAVPF 100 102 96 97 98 99 101 103\r\n'),
+      );
+      expect(out, contains('m=audio 9 UDP/TLS/RTP/SAVPF 111 63\r\n'));
+      expect(out.length, offer.length);
+    });
+
+    test('a phone with no H.264 encoder, or an SDP already preferring it, '
+        'is left alone', () {
+      final noChip = offer
+          .replaceAll(RegExp(r'a=rtpmap:10[02] H264/90000\r\n'), '')
+          .replaceAll(RegExp(r'a=fmtp:10[02] [^\r]*\r\n'), '');
+      expect(preferHardwarePicture(noChip), noChip);
+      final once = preferHardwarePicture(offer);
+      expect(preferHardwarePicture(once), once);
+    });
+
+    test('goes with the voice redundancy without touching it', () {
+      const both = 'v=0\r\n'
+          'm=audio 9 UDP/TLS/RTP/SAVPF 111 63\r\n'
+          'a=rtpmap:111 opus/48000/2\r\n'
+          'a=rtpmap:63 red/48000/2\r\n'
+          'm=video 9 UDP/TLS/RTP/SAVPF 96 100\r\n'
+          'a=rtpmap:96 VP8/90000\r\n'
+          'a=rtpmap:100 H264/90000\r\n';
+      final out = preferHardwarePicture(preferVoiceRedundancy(both));
+      expect(out, contains('m=audio 9 UDP/TLS/RTP/SAVPF 63 111\r\n'));
+      expect(out, contains('m=video 9 UDP/TLS/RTP/SAVPF 100 96\r\n'));
+    });
+  });
 }
