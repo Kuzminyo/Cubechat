@@ -883,12 +883,42 @@ class BleScanner {
   static List<int>? _appleOverflowOf(ScanResult r) {
     final apple =
         r.advertisementData.manufacturerData[BleConstants.appleCompanyId];
-    if (apple == null ||
-        apple.length < 1 + BleConstants.appleOverflowMaskLen ||
-        apple[0] != BleConstants.appleOverflowType) {
-      return null;
+    return apple == null ? null : appleOverflowIn(apple);
+  }
+
+  /// The overflow mask inside Apple's manufacturer data, wherever it sits.
+  ///
+  /// It is not always first. flutter_blue_plus on Android concatenates every
+  /// manufacturer-data field of an advertisement and its scan response into
+  /// one payload under the first company id, so a background iPhone — which
+  /// sends a Nearby Info field and then the overflow field — reaches us as
+  /// `10 07 <7 bytes> 4c 00 01 <16-byte mask>` (1222 log, both iPhones).
+  /// Reading only the first byte found type 0x10 and no mask: no background
+  /// iPhone was ever recognised as one, and every one of them, cubechat or
+  /// not, fell through to the plain no-rotating-id path and was listed.
+  ///
+  /// So walk Apple's own type-length-value records, stepping over the `4c 00`
+  /// of each field the plugin glued on. The overflow record is the one type
+  /// with no length byte: 0x01 and the sixteen mask bytes.
+  @visibleForTesting
+  static List<int>? appleOverflowIn(List<int> apple) {
+    const glued = [0x4C, 0x00]; // Apple's company id, little-endian
+    var i = 0;
+    while (i < apple.length) {
+      if (i + 1 < apple.length &&
+          apple[i] == glued[0] &&
+          apple[i + 1] == glued[1]) {
+        i += 2;
+        continue;
+      }
+      if (apple[i] == BleConstants.appleOverflowType) {
+        final end = i + 1 + BleConstants.appleOverflowMaskLen;
+        return end <= apple.length ? apple.sublist(i + 1, end) : null;
+      }
+      if (i + 1 >= apple.length) return null;
+      i += 2 + apple[i + 1];
     }
-    return apple.sublist(1, 1 + BleConstants.appleOverflowMaskLen);
+    return null;
   }
 
   /// The measurement line for [BleConstants.iosOverflowBit]: which bits an

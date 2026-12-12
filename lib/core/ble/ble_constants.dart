@@ -307,7 +307,13 @@ abstract final class BleConstants {
   /// running this build with nothing else advertising from the iPhone in the
   /// background; the Android's Diagnostics shows the set bits, and the line
   /// that names the same address as a rotating id seen earlier is ours.
-  static const int? iosOverflowBit = null;
+  ///
+  /// Measured 2026-12-12 off build 1222's log. ti.vik's iPhone (cubechat in the
+  /// background, proved by a handshake and a signed announce on that address)
+  /// sent the mask `00…00 40 00`: one bit set, bit 113, and nothing else in
+  /// the background on that phone. The other iPhone in the room, whose GATT
+  /// table had no cubechat service, set bit 96 alone — another app's.
+  static const int iosOverflowBit = 113;
 
   /// Whether [mask] has [bit] set, in [iosOverflowBit]'s numbering.
   static bool overflowHasBit(List<int> mask, int bit) =>

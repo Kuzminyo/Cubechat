@@ -94,4 +94,67 @@ void main() {
   test("another app's bit is not one of ours", () {
     expect(_scan(42, [_overflow(_mac, [7, 43])]), isEmpty);
   });
+
+  // Verbatim from build 1222's log: flutter_blue_plus glues every Apple field
+  // into one payload, so the overflow record comes after a Nearby Info record
+  // and the next field's `4c 00`.
+  group('the 1222 log, byte for byte', () {
+    const tiVik = '65:A6:95:0E:CC:26';
+    const stranger = '59:04:D3:F6:80:D2';
+    final tiVikMsd = _hex(
+      '10073c1fd23ad784084c000100000000000000000000000000004000',
+    );
+    final strangerMsd = _hex(
+      '10073c1ff547c411784c000100000000000000000000000080000000',
+    );
+
+    test('the overflow mask is found behind the Nearby Info record', () {
+      final mask = BleScanner.appleOverflowIn(tiVikMsd)!;
+      expect(BleConstants.overflowBits(mask), [113]);
+      expect(
+        BleConstants.overflowBits(BleScanner.appleOverflowIn(strangerMsd)!),
+        [96],
+      );
+    });
+
+    test('the measured bit is the one ti.vik set', () {
+      expect(BleConstants.iosOverflowBit, 113);
+    });
+
+    test('the cubechat iPhone is listed and the other one is not', () {
+      final peers = _scan(BleConstants.iosOverflowBit, [
+        _raw(tiVik, tiVikMsd),
+        _raw(stranger, strangerMsd),
+      ]);
+      expect(peers.map((p) => p.id), [tiVik]);
+    });
+
+    test('a record that runs off the end is not a mask', () {
+      expect(BleScanner.appleOverflowIn(_hex('10073c1f')), isNull);
+      expect(BleScanner.appleOverflowIn(_hex('4c000100')), isNull);
+      expect(BleScanner.appleOverflowIn(const []), isNull);
+    });
+  });
 }
+
+List<int> _hex(String s) => [
+      for (var i = 0; i < s.length; i += 2)
+        int.parse(s.substring(i, i + 2), radix: 16),
+    ];
+
+/// An advertisement carrying [apple] as Apple's manufacturer data, as the
+/// plugin hands it over.
+ScanResult _raw(String mac, List<int> apple) => ScanResult(
+      device: BluetoothDevice(remoteId: DeviceIdentifier(mac)),
+      advertisementData: AdvertisementData(
+        advName: '',
+        txPowerLevel: null,
+        appearance: null,
+        connectable: true,
+        manufacturerData: {BleConstants.appleCompanyId: apple},
+        serviceData: const {},
+        serviceUuids: const [],
+      ),
+      rssi: -70,
+      timeStamp: DateTime.now(),
+    );
