@@ -257,7 +257,21 @@ jobs:
           # sitting on the runner.
           rm -f ~/private_keys/AuthKey_$API_KEY_ID.p8
 
-          if [ "$code" -ne 0 ] || grep -q "ERROR:" "$RUNNER_TEMP/altool.log"; then
+          # One `ERROR:` line is not trouble. Xcode 27's altool prints
+          #   ERROR: [ContentDelivery.Uploader.…] Failed to create URL for
+          #   'CDUploaderStateInfoResumeFilePath'. The file doesn't exist.
+          # on every fresh upload — there is no earlier upload to resume — and
+          # then "UPLOAD SUCCEEDED with no errors". Build 1219 (2026-12-11)
+          # reached App Store Connect while this step went red on that line
+          # alone. It is set aside by name, nothing broader, so a real error
+          # still fails the step; and success must now be said outright, so a
+          # run that prints no error and delivers nothing fails as well.
+          grep "ERROR:" "$RUNNER_TEMP/altool.log" \
+            | grep -v "CDUploaderStateInfoResumeFilePath" \
+            > "$RUNNER_TEMP/altool-errors.log" || true
+          if [ "$code" -ne 0 ] \
+            || [ -s "$RUNNER_TEMP/altool-errors.log" ] \
+            || ! grep -q "UPLOAD SUCCEEDED" "$RUNNER_TEMP/altool.log"; then
             echo "::error::altool did not deliver the build — see its output above"
             exit 1
           fi
