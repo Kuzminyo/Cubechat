@@ -232,6 +232,27 @@ bool isRoomMember(KnownPeer peer, Set<String> memberIds) {
       memberIds.contains(memberFingerprintOf(key));
 }
 
+/// The name a finished handshake files [pubkeyHex] under: [label] for somebody
+/// new, and for a contact already in [roster] nothing (an empty name, which
+/// the roster reads as "keep what you have").
+///
+/// [label] is only what the tapped row said, and a row says "Anonymous" for
+/// anyone whose rotating id was not heard. Passed through, it renamed a
+/// contact of 904 messages to "Anonymous" on every handshake until their
+/// signed announce put "ti.vik" back some 70 ms later (1223 log) — long
+/// enough for Nearby and the chat list to pick up the wrong one. The
+/// announce is the authority on a name; a handshake proves a key, not a name.
+@visibleForTesting
+String handshakeRosterName(
+  Map<String, KnownPeer> roster,
+  String pubkeyHex,
+  String label,
+) {
+  // By key only, the way `KnownPeersController.upsert` looks the entry up: an
+  // empty name for somebody it does not find would create a nameless contact.
+  return roster.containsKey(pubkeyHex) ? '' : label;
+}
+
 /// Top-level orchestrator that ties BLE, Noise sessions, and the in-memory
 /// message store together.
 ///
@@ -13397,12 +13418,22 @@ class MessagingService {
   void _registerKnownPeer(ChatSession session) {
     final pubkeyHex = session.remotePubkeyHex;
     if (pubkeyHex == null) return;
+    final known = _ref.read(knownPeersProvider)[pubkeyHex];
     _ref.read(peerDirectoryProvider).upsert(
           pubkeyHex: pubkeyHex,
-          displayName: session.peerLabel,
+          displayName: handshakeRosterName(
+            _ref.read(knownPeersProvider),
+            pubkeyHex,
+            session.peerLabel,
+          ),
         );
     DebugLog.instance.log(
-        'NOISE', 'registered known peer: ${session.peerLabel} ($pubkeyHex)');
+      'NOISE',
+      known != null
+          ? 'handshake with contact ${known.displayName} ($pubkeyHex) — '
+              'name kept'
+          : 'registered known peer: ${session.peerLabel} ($pubkeyHex)',
+    );
     // Fresh session → kick off an announcement so the new peer (and anyone
     // they relay to) learns who we are without waiting up to a minute for
     // the next periodic tick.

@@ -9,6 +9,7 @@ import 'package:cubechat/core/transport/messaging_service.dart';
 import 'package:cubechat/features/peers/data/peer_discovery_controller.dart';
 import 'package:cubechat/features/peers/data/peripheral_controller.dart';
 import 'package:cubechat/features/peers/models/discovered_peer.dart';
+import 'package:cubechat/features/peers/models/known_peer.dart';
 import 'package:cubechat/features/peers/presentation/peers_screen.dart';
 import 'package:cubechat/l10n/app_localizations.dart';
 import 'package:fake_async/fake_async.dart';
@@ -202,6 +203,20 @@ void main() {
       final out = resolveByHandshake([rotated], {_real: _tiVik});
       expect(identical(out.single, rotated), isTrue);
     });
+  });
+
+  test('a handshake does not rename a contact to the row label', () {
+    final roster = {
+      _tiVik: KnownPeer(
+        pubkeyHex: _tiVik,
+        displayName: 'ti.vik',
+        lastSeen: DateTime(2026, 12, 7),
+      ),
+    };
+    // Empty is the roster's "keep what you have".
+    expect(handshakeRosterName(roster, _tiVik, 'Anonymous'), '');
+    // Somebody new is filed under what the row said until they announce.
+    expect(handshakeRosterName(roster, 'ab' * 32, 'Anonymous'), 'Anonymous');
   });
 
   test('BleNotCubechat stays a StateError, so the retry loop gives up on it',
