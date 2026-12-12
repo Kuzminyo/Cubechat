@@ -752,7 +752,13 @@ class BleScanner {
                   'entries, uuids '
                   '${r.advertisementData.serviceUuids.map((u) => u.str).join(' ')}'
                   ', ${r.rssi} dBm'
-                  '${r.advertisementData.connectable ? '' : ', not connectable'})',
+                  '${r.advertisementData.connectable ? '' : ', not connectable'}'
+                  // And the manufacturer data, raw. In the 1221 log two iPhones
+                  // (ti.vik's and one with no cubechat service) came through
+                  // with no name, no UUID and no service data — so the only
+                  // filter left that could have let them in is the Apple
+                  // overflow one, yet neither parsed as an overflow mask.
+                  '${_msdHex(r)})',
         );
       }
       var existing = _peers[key];
@@ -862,6 +868,18 @@ class BleScanner {
 
   /// The 16-byte overflow-area mask of an Apple advertisement, or null when
   /// [r] carries none. See [BleConstants.iosOverflowBit].
+  /// `, msd 004c:0110…` for the log — every manufacturer-data entry as
+  /// company id and payload in hex — or nothing when there is none.
+  static String _msdHex(ScanResult r) {
+    final msd = r.advertisementData.manufacturerData;
+    if (msd.isEmpty) return '';
+    String hex(List<int> b) =>
+        b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    return ', msd ${msd.entries.map(
+          (e) => '${e.key.toRadixString(16).padLeft(4, '0')}:${hex(e.value)}',
+        ).join(' ')}';
+  }
+
   static List<int>? _appleOverflowOf(ScanResult r) {
     final apple =
         r.advertisementData.manufacturerData[BleConstants.appleCompanyId];

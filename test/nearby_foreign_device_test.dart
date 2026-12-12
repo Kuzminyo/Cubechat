@@ -109,6 +109,39 @@ void main() {
     });
   });
 
+  test('an unidentified advertiser is logged with its raw manufacturer data',
+      () {
+    final lines = <String>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+    addTearDown(() => debugPrint = print);
+    fakeAsync((async) {
+      final scanner = BleScanner(isIOS: false, foreign: ForeignAddresses());
+      scanner.debugOnResults([
+        ScanResult(
+          device: BluetoothDevice(remoteId: const DeviceIdentifier(_foreign)),
+          advertisementData: AdvertisementData(
+            advName: '',
+            txPowerLevel: null,
+            appearance: null,
+            connectable: true,
+            manufacturerData: const {
+              0x004C: [0x10, 0x05, 0x01, 0x18],
+            },
+            serviceData: const {},
+            serviceUuids: const [],
+          ),
+          rssi: -98,
+          timeStamp: DateTime.now(),
+        ),
+      ]);
+      async.flushMicrotasks();
+      final line =
+          lines.firstWhere((l) => l.contains('no rotating id from $_foreign'));
+      expect(line, contains('msd 004c:10050118'));
+    });
+  });
+
   group('one row per real peer', () {
     test('a finished handshake names the row, even with no rotating id heard',
         () {
