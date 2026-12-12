@@ -217,6 +217,7 @@
   "bleRetry": "Tentar de novo",
   "bleEnable": "Ligar",
   "bleConnectFailed": "Não foi possível conectar. O dispositivo pode estar fora de alcance ou o endereço Bluetooth dele mudou.",
+  "bleNotCubechat": "Este dispositivo não está executando o cubechat. Ele foi removido da lista.",
   "bleSignal": "Sinal",
   "bleConnect": "Conectar",
   "bleConnected": "Conectado",

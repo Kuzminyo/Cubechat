@@ -217,6 +217,7 @@
   "bleRetry": "再試行",
   "bleEnable": "オンにする",
   "bleConnectFailed": "接続できませんでした。相手が範囲外にいるか、Bluetooth アドレスが変わった可能性があります。",
+  "bleNotCubechat": "このデバイスでは cubechat が動いていません。リストから外しました。",
   "bleSignal": "信号",
   "bleConnect": "接続",
   "bleConnected": "接続済み",

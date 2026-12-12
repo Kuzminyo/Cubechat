@@ -217,6 +217,7 @@
   "bleRetry": "Reîncearcă",
   "bleEnable": "Activează",
   "bleConnectFailed": "Conectarea a eșuat. Persoana poate fi în afara razei sau adresa ei Bluetooth s-a schimbat.",
+  "bleNotCubechat": "Pe acest dispozitiv nu rulează cubechat. A fost scos din listă.",
   "bleSignal": "Semnal",
   "bleConnect": "Conectează",
   "bleConnected": "Conectat",

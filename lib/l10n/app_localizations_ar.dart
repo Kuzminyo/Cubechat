@@ -500,6 +500,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر الاتصال. ربما يكون الطرف الآخر خارج النطاق، أو تغيّر عنوان Bluetooth الخاص به.';
 
   @override
+  String get bleNotCubechat =>
+      'هذا الجهاز لا يشغّل cubechat. أُزيل من القائمة.';
+
+  @override
   String get bleSignal => 'الإشارة';
 
   @override

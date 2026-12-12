@@ -217,6 +217,7 @@
   "bleRetry": "重试",
   "bleEnable": "开启",
   "bleConnectFailed": "无法连接。对方可能超出范围，或其 Bluetooth 地址已变更。",
+  "bleNotCubechat": "此设备未运行 cubechat，已从列表中移除。",
   "bleSignal": "信号",
   "bleConnect": "连接",
   "bleConnected": "已连接",

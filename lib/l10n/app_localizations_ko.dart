@@ -487,6 +487,9 @@ class AppLocalizationsKo extends AppLocalizations {
       '연결할 수 없습니다. 상대 기기가 범위를 벗어났거나 Bluetooth 주소가 바뀌었을 수 있습니다.';
 
   @override
+  String get bleNotCubechat => '이 기기에서는 cubechat이 실행되고 있지 않습니다. 목록에서 제거했습니다.';
+
+  @override
   String get bleSignal => '신호';
 
   @override

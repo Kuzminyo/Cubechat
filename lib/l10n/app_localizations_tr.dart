@@ -503,6 +503,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bağlanılamadı. Cihaz menzil dışında olabilir veya Bluetooth adresi değişmiş olabilir.';
 
   @override
+  String get bleNotCubechat =>
+      'Bu cihazda cubechat çalışmıyor. Listeden kaldırıldı.';
+
+  @override
   String get bleSignal => 'Sinyal';
 
   @override

@@ -479,6 +479,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bleConnectFailed => '无法连接。对方可能超出范围，或其 Bluetooth 地址已变更。';
 
   @override
+  String get bleNotCubechat => '此设备未运行 cubechat，已从列表中移除。';
+
+  @override
   String get bleSignal => '信号';
 
   @override

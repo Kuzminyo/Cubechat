@@ -217,6 +217,7 @@
   "bleRetry": "Қайталау",
   "bleEnable": "Қосу",
   "bleConnectFailed": "Қосылу мүмкін болмады. Құрылғы аядан тыс болуы немесе оның Bluetooth мекенжайы өзгеруі мүмкін.",
+  "bleNotCubechat": "Бұл құрылғыда cubechat жоқ. Ол тізімнен алынды.",
   "bleSignal": "Сигнал",
   "bleConnect": "Қосылу",
   "bleConnected": "Қосылды",

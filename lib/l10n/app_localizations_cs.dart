@@ -502,6 +502,10 @@ class AppLocalizationsCs extends AppLocalizations {
       'Nepodařilo se připojit. Protějšek může být mimo dosah nebo se změnila jeho adresa Bluetooth.';
 
   @override
+  String get bleNotCubechat =>
+      'Na tomto zařízení neběží cubechat. Bylo odebráno ze seznamu.';
+
+  @override
   String get bleSignal => 'Signál';
 
   @override

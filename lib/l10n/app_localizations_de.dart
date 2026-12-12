@@ -505,6 +505,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Verbindung fehlgeschlagen. Das Gerät ist vielleicht außer Reichweite oder seine Bluetooth-Adresse hat sich geändert.';
 
   @override
+  String get bleNotCubechat =>
+      'Auf diesem Gerät läuft kein cubechat. Es wurde aus der Liste entfernt.';
+
+  @override
   String get bleSignal => 'Signal';
 
   @override

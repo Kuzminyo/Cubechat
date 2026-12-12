@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/ble/bluetooth_power.dart';
+import '../../../core/transport/ble_gatt_client.dart' show BleNotCubechat;
 import '../../../core/transport/messaging_service.dart';
 import '../../../core/util/app_lifecycle.dart';
 import '../../../core/util/ui_activity.dart';
@@ -693,7 +694,17 @@ Future<void> _connectAndOpen(
     '/chat/${Uri.encodeComponent(peer.id)}?name=${Uri.encodeQueryComponent(label)}',
   );
 
-  await _connectWithFeedback(context, ref, peer, label, t);
+  // Everything the connect needs is taken now, while the row is mounted. The
+  // row's own ref dies with the row — and the row goes away under the user
+  // all the time: the list re-sorts by signal, a peer goes stale, and a
+  // device found not to be cubechat is now dropped mid-connect.
+  await _connectWithFeedback(
+    ProviderScope.containerOf(context, listen: false),
+    ScaffoldMessenger.of(context),
+    peer,
+    label,
+    t,
+  );
 }
 
 /// Hold a person: write to them, or send files — the second only while a
@@ -748,15 +759,20 @@ Future<void> _showPeerMenu(
 /// message with a Retry action. Kept separate from [_connectAndOpen] so the
 /// action re-runs only the connect — pushing the chat route a second time
 /// would stack another screen.
+///
+/// Takes the container and the messenger, not a [WidgetRef] and a context:
+/// the toast's Retry outlives the row that was tapped, and calling back into
+/// that row's ref threw "Cannot use ref after the widget was disposed" (1220,
+/// `[CRASH]` at this function's first line).
 Future<void> _connectWithFeedback(
-  BuildContext context,
-  WidgetRef ref,
+  ProviderContainer container,
+  ScaffoldMessengerState messenger,
   DiscoveredPeer peer,
   String label,
   AppLocalizations t,
 ) async {
-  final messaging = ref.read(messagingServiceProvider);
-  final discovery = ref.read(peerDiscoveryControllerProvider.notifier);
+  final messaging = container.read(messagingServiceProvider);
+  final discovery = container.read(peerDiscoveryControllerProvider.notifier);
   final identity = peer.resolvedPubkeyHex;
   // Already talking to them? Then the row was tapped to open the chat, not to
   // dial. A contact who called us, or who answered on another of their
@@ -776,27 +792,32 @@ Future<void> _connectWithFeedback(
           ? Future.value(null)
           : discovery.awaitAddressOf(identity),
     );
-  } catch (_) {
+  } catch (e) {
     // The per-attempt cause is already in the debug log; the user gets the
     // actionable version.
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
+    if (!messenger.mounted) return;
+    // Not "out of range": it answered, and it is not cubechat. Nothing to
+    // retry, and the row is already gone from the list.
+    final foreign = e is BleNotCubechat;
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           backgroundColor: AppColors.danger.withValues(alpha: 0.9),
           duration: const Duration(seconds: 6),
           content: Text(
-            t.bleConnectFailed,
+            foreign ? t.bleNotCubechat : t.bleConnectFailed,
             style: const TextStyle(color: Colors.white),
           ),
-          action: SnackBarAction(
-            label: t.bleRetry,
-            textColor: Colors.white,
-            onPressed: () {
-              _connectWithFeedback(context, ref, peer, label, t);
-            },
-          ),
+          action: foreign
+              ? null
+              : SnackBarAction(
+                  label: t.bleRetry,
+                  textColor: Colors.white,
+                  onPressed: () => unawaited(
+                    _connectWithFeedback(container, messenger, peer, label, t),
+                  ),
+                ),
         ),
       );
   }

@@ -503,6 +503,10 @@ class AppLocalizationsUk extends AppLocalizations {
       'Не вдалося підключитися. Пір поза зоною дії або його Bluetooth-адресу змінено.';
 
   @override
+  String get bleNotCubechat =>
+      'На цьому пристрої немає cubechat. Його прибрано зі списку.';
+
+  @override
   String get bleSignal => 'Сигнал';
 
   @override

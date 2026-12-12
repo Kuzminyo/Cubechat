@@ -9,6 +9,7 @@ import '../util/debug_log.dart';
 import '../util/platform_info.dart';
 import 'ble_constants.dart';
 import 'ble_scan_platform.dart';
+import 'foreign_addresses.dart';
 import '../transport/peer_id.dart';
 
 /// Cubechat central-role scanner.
@@ -29,10 +30,36 @@ class BleScanner {
     BleScanPlatform platform = const BleScanPlatform(),
     DateTime Function()? now,
     int? iosOverflowBit = BleConstants.iosOverflowBit,
+    ForeignAddresses? foreign,
   })  : _isIOS = isIOS ?? PlatformInfo.isIOS,
         _radio = platform,
         _clock = now ?? DateTime.now,
-        _iosOverflowBit = iosOverflowBit;
+        _iosOverflowBit = iosOverflowBit,
+        _foreign = foreign ?? ForeignAddresses.instance {
+    _foreignSub = _foreign.marked.listen(_dropForeign);
+  }
+
+  /// Addresses a connect proved are not cubechat — see [ForeignAddresses].
+  final ForeignAddresses _foreign;
+  StreamSubscription<String>? _foreignSub;
+
+  /// Take [address] off the list the moment a connect finds no cubechat
+  /// service there, rather than leaving it until it goes stale — a device
+  /// sitting in the room never goes stale.
+  void _dropForeign(String address) {
+    final keys = [
+      for (final e in _peers.entries)
+        if (e.value.id.toUpperCase() == address) e.key,
+    ];
+    if (keys.isEmpty) return;
+    keys.forEach(_peers.remove);
+    DebugLog.instance.log(
+      'BLE-SCAN',
+      'dropped $address from the list: it advertises the cubechat UUID but '
+          'its GATT table has no cubechat service',
+    );
+    _emit();
+  }
 
   /// Which platform's cycle shape to use — see [BleConstants.scanWindowFor].
   final bool _isIOS;
@@ -664,6 +691,7 @@ class BleScanner {
     final now = DateTime.now();
     for (final r in results) {
       final mac = r.device.remoteId.str;
+      if (_foreign.isForeign(mac)) continue;
       final rotatingId = _rotatingIdOf(r);
       if (rotatingId != null) {
         if (!_isCodedOnly(r)) {
@@ -717,8 +745,14 @@ class BleScanner {
                   '${_isCodedOnly(r) ? ', long range' : ''})'
               : overflow != null
               ? 'saw a background iPhone at $mac (Apple overflow bit)'
+              // The UUID list, signal and connectable flag too: the 1220 log
+              // had two of these lines and nothing to tell the phones apart.
               : 'no rotating id from $mac (advName="$advName", '
-                  '${r.advertisementData.serviceData.length} service-data entries)',
+                  '${r.advertisementData.serviceData.length} service-data '
+                  'entries, uuids '
+                  '${r.advertisementData.serviceUuids.map((u) => u.str).join(' ')}'
+                  ', ${r.rssi} dBm'
+                  '${r.advertisementData.connectable ? '' : ', not connectable'})',
         );
       }
       var existing = _peers[key];
@@ -978,6 +1012,8 @@ class BleScanner {
   }
 
   Future<void> dispose() async {
+    await _foreignSub?.cancel();
+    _foreignSub = null;
     await stop();
     await _controller.close();
   }

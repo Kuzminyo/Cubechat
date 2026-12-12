@@ -217,6 +217,7 @@
   "bleRetry": "Zkusit znovu",
   "bleEnable": "Zapnout",
   "bleConnectFailed": "Nepodařilo se připojit. Protějšek může být mimo dosah nebo se změnila jeho adresa Bluetooth.",
+  "bleNotCubechat": "Na tomto zařízení neběží cubechat. Bylo odebráno ze seznamu.",
   "bleSignal": "Signál",
   "bleConnect": "Připojit",
   "bleConnected": "Připojeno",

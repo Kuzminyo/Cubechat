@@ -217,6 +217,7 @@
   "bleRetry": "إعادة المحاولة",
   "bleEnable": "تشغيل",
   "bleConnectFailed": "تعذّر الاتصال. ربما يكون الطرف الآخر خارج النطاق، أو تغيّر عنوان Bluetooth الخاص به.",
+  "bleNotCubechat": "هذا الجهاز لا يشغّل cubechat. أُزيل من القائمة.",
   "bleSignal": "الإشارة",
   "bleConnect": "اتصال",
   "bleConnected": "متصل",

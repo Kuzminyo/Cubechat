@@ -1014,6 +1014,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t connect. The peer may be out of range, or its Bluetooth address changed.'**
   String get bleConnectFailed;
 
+  /// No description provided for @bleNotCubechat.
+  ///
+  /// In en, this message translates to:
+  /// **'This device isn\'t running cubechat. It has been removed from the list.'**
+  String get bleNotCubechat;
+
   /// No description provided for @bleSignal.
   ///
   /// In en, this message translates to:

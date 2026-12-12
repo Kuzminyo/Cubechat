@@ -502,6 +502,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'დაკავშირება ვერ მოხერხდა. მოსაუბრე შესაძლოა მიუწვდომელ ზონაშია ან მისი Bluetooth-მისამართი შეიცვალა.';
 
   @override
+  String get bleNotCubechat =>
+      'ამ მოწყობილობაზე cubechat არ არის. ის სიიდან ამოღებულია.';
+
+  @override
   String get bleSignal => 'სიგნალი';
 
   @override

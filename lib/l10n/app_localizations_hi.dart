@@ -500,6 +500,10 @@ class AppLocalizationsHi extends AppLocalizations {
       'कनेक्ट नहीं हो सका। पीयर रेंज से बाहर हो सकता है, या उसका Bluetooth पता बदल गया है।';
 
   @override
+  String get bleNotCubechat =>
+      'इस डिवाइस पर cubechat नहीं चल रहा है। इसे सूची से हटा दिया गया है।';
+
+  @override
   String get bleSignal => 'सिग्नल';
 
   @override

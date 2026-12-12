@@ -217,6 +217,7 @@
   "bleRetry": "Wiederholen",
   "bleEnable": "Einschalten",
   "bleConnectFailed": "Verbindung fehlgeschlagen. Das Gerät ist vielleicht außer Reichweite oder seine Bluetooth-Adresse hat sich geändert.",
+  "bleNotCubechat": "Auf diesem Gerät läuft kein cubechat. Es wurde aus der Liste entfernt.",
   "bleSignal": "Signal",
   "bleConnect": "Verbinden",
   "bleConnected": "Verbunden",

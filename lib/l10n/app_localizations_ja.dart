@@ -486,6 +486,9 @@ class AppLocalizationsJa extends AppLocalizations {
       '接続できませんでした。相手が範囲外にいるか、Bluetooth アドレスが変わった可能性があります。';
 
   @override
+  String get bleNotCubechat => 'このデバイスでは cubechat が動いていません。リストから外しました。';
+
+  @override
   String get bleSignal => '信号';
 
   @override

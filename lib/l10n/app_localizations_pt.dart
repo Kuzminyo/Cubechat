@@ -506,6 +506,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível conectar. O dispositivo pode estar fora de alcance ou o endereço Bluetooth dele mudou.';
 
   @override
+  String get bleNotCubechat =>
+      'Este dispositivo não está executando o cubechat. Ele foi removido da lista.';
+
+  @override
   String get bleSignal => 'Sinal';
 
   @override

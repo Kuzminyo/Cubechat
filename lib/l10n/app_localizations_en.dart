@@ -501,6 +501,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t connect. The peer may be out of range, or its Bluetooth address changed.';
 
   @override
+  String get bleNotCubechat =>
+      'This device isn\'t running cubechat. It has been removed from the list.';
+
+  @override
   String get bleSignal => 'Signal';
 
   @override

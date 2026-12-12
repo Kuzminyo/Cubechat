@@ -506,6 +506,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось подключиться. Устройство вне зоны действия, или его Bluetooth-адрес изменился.';
 
   @override
+  String get bleNotCubechat =>
+      'На этом устройстве нет cubechat. Оно убрано из списка.';
+
+  @override
   String get bleSignal => 'Сигнал';
 
   @override

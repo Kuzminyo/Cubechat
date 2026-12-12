@@ -217,6 +217,7 @@
   "bleRetry": "Tekrar dene",
   "bleEnable": "Aç",
   "bleConnectFailed": "Bağlanılamadı. Cihaz menzil dışında olabilir veya Bluetooth adresi değişmiş olabilir.",
+  "bleNotCubechat": "Bu cihazda cubechat çalışmıyor. Listeden kaldırıldı.",
   "bleSignal": "Sinyal",
   "bleConnect": "Bağlan",
   "bleConnected": "Bağlandı",

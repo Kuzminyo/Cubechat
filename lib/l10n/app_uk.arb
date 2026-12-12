@@ -210,6 +210,7 @@
     "bleRetry":  "Повторити",
     "bleEnable":  "Увімкнути",
     "bleConnectFailed":  "Не вдалося підключитися. Пір поза зоною дії або його Bluetooth-адресу змінено.",
+    "bleNotCubechat":  "На цьому пристрої немає cubechat. Його прибрано зі списку.",
     "bleSignal":  "Сигнал",
     "bleConnect":  "З\u0027єднатися",
     "bleConnected":  "З\u0027єднано",

@@ -503,6 +503,10 @@ class AppLocalizationsKk extends AppLocalizations {
       'Қосылу мүмкін болмады. Құрылғы аядан тыс болуы немесе оның Bluetooth мекенжайы өзгеруі мүмкін.';
 
   @override
+  String get bleNotCubechat =>
+      'Бұл құрылғыда cubechat жоқ. Ол тізімнен алынды.';
+
+  @override
   String get bleSignal => 'Сигнал';
 
   @override

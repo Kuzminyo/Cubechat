@@ -13,6 +13,8 @@ import '../../../core/identity/avatar_controller.dart';
 import '../../airdrop/presentation/airdrop_navigation.dart';
 import '../../profile/data/privacy_settings_controller.dart';
 import '../../../core/identity/nickname_controller.dart';
+import '../../../core/transport/chat_session.dart';
+import '../../../core/transport/chat_session_manager.dart';
 import '../../../core/transport/messaging_service.dart';
 import '../../../core/util/debug_log.dart';
 import '../../../core/util/app_lifecycle.dart';
@@ -21,6 +23,7 @@ import '../../../core/transport/peer_id.dart';
 import '../../radio/data/radio_reach.dart';
 import '../../radio/models/radio_channel.dart';
 import '../models/discovered_peer.dart';
+import '../models/known_peer.dart';
 import 'known_peers_controller.dart';
 import 'peripheral_controller.dart';
 import '../../profile/data/discovery_settings_controller.dart';
@@ -443,15 +446,42 @@ class PeerDiscoveryController extends Notifier<PeerDiscoveryState> {
     );
   }
 
+  /// The scanner's last snapshot, before resolution — kept so a handshake
+  /// finishing can re-resolve the list without waiting for the next scan
+  /// emission, which at the idle cadence can be half a minute away.
+  List<DiscoveredPeer> _lastScan = const [];
+
+  /// [handshakeIdentities] as last applied, so a session map that changed in
+  /// some other way (a touch, a status flip) does not re-resolve the list.
+  Map<String, String> _lastHandshakes = const {};
+  bool _sessionsWatched = false;
+
+  /// Address → pubkey for every link whose handshake is done.
+  Map<String, String> _handshakes() => handshakeIdentities(
+        ref.read(chatSessionManagerProvider).values,
+      );
+
+  Future<void> _publish(List<DiscoveredPeer> peers) async {
+    _lastScan = peers;
+    _lastHandshakes = _handshakes();
+    final resolved = await _resolveContacts(peers);
+    state = state.copyWith(peers: resolved);
+    _maybeAutoConnect(resolved);
+    _maybeRadioConnect(resolved);
+  }
+
   Future<void> _wireStreams() async {
     final scanner = ref.read(bleScannerProvider);
     await _peerSub?.cancel();
-    _peerSub = scanner.peers.listen((peers) async {
-      final resolved = await _resolveContacts(peers);
-      state = state.copyWith(peers: resolved);
-      _maybeAutoConnect(resolved);
-      _maybeRadioConnect(resolved);
-    });
+    _peerSub = scanner.peers.listen(_publish);
+    if (!_sessionsWatched) {
+      _sessionsWatched = true;
+      ref.listen<Map<String, ChatSession>>(chatSessionManagerProvider, (_, __) {
+        if (_peerSub == null || _lastScan.isEmpty) return;
+        if (mapEquals(_handshakes(), _lastHandshakes)) return;
+        unawaited(_publish(_lastScan));
+      });
+    }
     await _adapterSub?.cancel();
     _adapterSub = scanner.adapterState.listen((s) {
       if (s == BluetoothAdapterState.on) {
@@ -478,10 +508,22 @@ class PeerDiscoveryController extends Notifier<PeerDiscoveryState> {
   /// A stranger's id resolves to nothing and they stay anonymous, which is the
   /// half of the property that matters.
   Future<List<DiscoveredPeer>> _resolveContacts(
-    List<DiscoveredPeer> peers,
+    List<DiscoveredPeer> scanned,
   ) async {
-    if (peers.every((p) => p.rotatingId == null)) return peers;
     final roster = ref.read(knownPeersControllerProvider);
+    // First what a finished handshake already proved. A phone whose rotating
+    // id we never heard (it rides in the scan response, which a scan can miss
+    // for a whole window) was otherwise "Anonymous" even with a session up:
+    // in the 1220 log ti.vik, a contact with 904 messages, stayed anonymous
+    // after a completed XX handshake on 75:86:DC:59:37:CF.
+    final peers = oneRowPerContact(
+      resolveByHandshake(
+        scanned,
+        _lastHandshakes,
+        nameOf: (hex) => _rosterNameOf(roster, hex),
+      ),
+    );
+    if (peers.every((p) => p.rotatingId == null)) return peers;
     if (roster.isEmpty) return peers;
 
     final pubkeys = <Uint8List>[];
@@ -529,6 +571,15 @@ class PeerDiscoveryController extends Notifier<PeerDiscoveryState> {
       ));
     }
     return oneRowPerContact(out);
+  }
+
+  static String? _rosterNameOf(Map<String, KnownPeer> roster, String hex) {
+    final direct = roster[hex];
+    if (direct != null) return direct.displayName;
+    for (final p in roster.values) {
+      if (p.pubkeyHex == hex) return p.displayName;
+    }
+    return null;
   }
 
   /// The BLE address [pubkeyHex] is answering on right now, or null if we have
@@ -735,6 +786,41 @@ class PeerDiscoveryController extends Notifier<PeerDiscoveryState> {
     _peerSub = null;
     _adapterSub = null;
   }
+}
+
+/// Address → remote pubkey for every session whose handshake has finished.
+///
+/// A finished Noise handshake on an address is proof of who answers there —
+/// better than a rotating id, which only says who advertised.
+Map<String, String> handshakeIdentities(Iterable<ChatSession> sessions) => {
+      for (final s in sessions)
+        if (s.isEstablished && s.remotePubkeyHex != null)
+          s.peerId: s.remotePubkeyHex!,
+    };
+
+/// Give the rows whose address a handshake has identified their identity, and
+/// the name the roster knows them by when it knows one.
+///
+/// A row already resolved from its rotating id is left as it is: both answers
+/// come from the same key, and the rotating id's is the one that survives an
+/// address rotation.
+List<DiscoveredPeer> resolveByHandshake(
+  List<DiscoveredPeer> peers,
+  Map<String, String> identityByAddress, {
+  String? Function(String pubkeyHex)? nameOf,
+}) {
+  if (identityByAddress.isEmpty) return peers;
+  return [
+    for (final peer in peers)
+      if (peer.resolvedPubkeyHex != null ||
+          !identityByAddress.containsKey(peer.id))
+        peer
+      else
+        peer.copyWith(
+          resolvedPubkeyHex: identityByAddress[peer.id],
+          advertisedName: nameOf?.call(identityByAddress[peer.id]!),
+        ),
+  ];
 }
 
 /// Collapse the entries that turned out to be the same person.

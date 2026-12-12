@@ -503,6 +503,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Conectarea a eșuat. Persoana poate fi în afara razei sau adresa ei Bluetooth s-a schimbat.';
 
   @override
+  String get bleNotCubechat =>
+      'Pe acest dispozitiv nu rulează cubechat. A fost scos din listă.';
+
+  @override
   String get bleSignal => 'Semnal';
 
   @override

@@ -214,6 +214,7 @@
   "bleRetry": "Retry",
   "bleEnable": "Turn on",
   "bleConnectFailed": "Couldn't connect. The peer may be out of range, or its Bluetooth address changed.",
+  "bleNotCubechat": "This device isn't running cubechat. It has been removed from the list.",
   "bleSignal": "Signal",
   "bleConnect": "Connect",
   "bleConnected": "Connected",

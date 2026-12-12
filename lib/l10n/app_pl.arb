@@ -217,6 +217,7 @@
   "bleRetry": "Ponów",
   "bleEnable": "Włącz",
   "bleConnectFailed": "Nie udało się połączyć. Urządzenie może być poza zasięgiem lub zmienił się jego adres Bluetooth.",
+  "bleNotCubechat": "Na tym urządzeniu nie działa cubechat. Usunięto je z listy.",
   "bleSignal": "Sygnał",
   "bleConnect": "Połącz",
   "bleConnected": "Połączono",

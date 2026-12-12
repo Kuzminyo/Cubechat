@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../ble/ble_constants.dart';
+import '../ble/foreign_addresses.dart';
 import '../util/debug_log.dart';
 
 /// Service discovery came back with nothing, which is a fault in the stack
@@ -35,6 +36,21 @@ class BleDiscoveryFailed implements Exception {
   String toString() =>
       'service discovery returned nothing for $deviceId — the link is up but '
       'the platform did not enumerate it';
+}
+
+/// The peer answered and enumerated, and has no cubechat service: the one
+/// failure that is a verdict about the device.
+///
+/// Still a [StateError], because that is how `connectAsInitiatorWithRetry`
+/// tells "never retry" from everything else — see `ble_discovery_failure_test`.
+/// Its own type so a screen can say "this is not a cubechat device" instead of
+/// "out of range", which is what the 1220 report showed for a device that was
+/// right there.
+class BleNotCubechat extends StateError {
+  BleNotCubechat(this.deviceId)
+      : super('peer does not expose the cubechat service');
+
+  final String deviceId;
 }
 
 /// Central-side wrapper around a single [BluetoothDevice] that speaks the
@@ -219,6 +235,48 @@ class BleGattClient {
     return services;
   }
 
+  /// Android only: drop the platform's cached GATT table for this address and
+  /// enumerate again. Empty on any other platform, or if the link went away.
+  Future<List<BluetoothService>> _rediscoverPastCache(DebugLog log) async {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return const <BluetoothService>[];
+    }
+    if (!_device.isConnected) return const <BluetoothService>[];
+    try {
+      await _device.clearGattCache();
+    } catch (e) {
+      log.log('BLE-CENTRAL', 'clearGattCache failed: $e');
+      return const <BluetoothService>[];
+    }
+    if (!_device.isConnected) return const <BluetoothService>[];
+    final services = await _device.discoverServices();
+    log.log(
+      'BLE-CENTRAL',
+      'after clearing the GATT cache: ${services.length} services'
+          '${cubechatServiceIn(services) == null ? ', still no cubechat' : ''}',
+    );
+    return services;
+  }
+
+  /// Our service among [services], or null.
+  @visibleForTesting
+  static BluetoothService? cubechatServiceIn(List<BluetoothService> services) {
+    for (final s in services) {
+      if (s.uuid.str128.toLowerCase() ==
+          Guid(BleConstants.serviceUuid).str128.toLowerCase()) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  /// The UUIDs of [services], short form, for the log: what a device that is
+  /// not ours actually is. The 1220 log said "9 services" and nothing else, so
+  /// it could not tell a second address of the same phone from another phone.
+  @visibleForTesting
+  static String serviceList(List<BluetoothService> services) =>
+      services.map((s) => s.uuid.str).join(' ');
+
   Future<void> _connect(Duration timeout) async {
     final log = DebugLog.instance;
     log.log('BLE-CENTRAL', 'connect → ${_device.remoteId.str}');
@@ -277,18 +335,26 @@ class BleGattClient {
       throw BleDiscoveryFailed(_device.remoteId.str);
     }
 
-    BluetoothService? cubechatService;
-    for (final s in services) {
-      if (s.uuid.str.toLowerCase() == BleConstants.serviceUuid.toLowerCase()) {
-        cubechatService = s;
-        break;
-      }
+    var cubechatService = cubechatServiceIn(services);
+    if (cubechatService == null) {
+      DebugLog.instance.log(
+        'BLE-CENTRAL',
+        'cubechat service NOT FOUND among ${services.length} services: '
+            '${serviceList(services)}',
+      );
+      // Android keeps the GATT table it last read for an address and can hand
+      // it back from that cache instead of reading the peer again — a table
+      // from before the peer's app had added its service. Clearing the cache
+      // and reading once more costs one discovery (tens of milliseconds) and
+      // is the only way to tell a stale table from a device that really has
+      // no cubechat service; only the second answer is believed.
+      final fresh = await _rediscoverPastCache(log);
+      cubechatService = cubechatServiceIn(fresh);
     }
     if (cubechatService == null) {
-      DebugLog.instance.log('BLE-CENTRAL',
-          'cubechat service NOT FOUND among ${services.length} services');
+      ForeignAddresses.instance.mark(_device.remoteId.str);
       await disconnect();
-      throw StateError('peer does not expose the cubechat service');
+      throw BleNotCubechat(_device.remoteId.str);
     }
     DebugLog.instance.log('BLE-CENTRAL', 'cubechat service found, '
         '${cubechatService.characteristics.length} characteristics');
