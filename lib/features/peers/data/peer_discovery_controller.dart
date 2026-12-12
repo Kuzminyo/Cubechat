@@ -461,10 +461,16 @@ class PeerDiscoveryController extends Notifier<PeerDiscoveryState> {
         ref.read(chatSessionManagerProvider).values,
       );
 
+  /// Bumped per [_publish]; a resolution that finishes after a newer one
+  /// started is dropped rather than painting an older list over it.
+  int _publishGeneration = 0;
+
   Future<void> _publish(List<DiscoveredPeer> peers) async {
+    final generation = ++_publishGeneration;
     _lastScan = peers;
     _lastHandshakes = _handshakes();
     final resolved = await _resolveContacts(peers);
+    if (generation != _publishGeneration) return;
     state = state.copyWith(peers: resolved);
     _maybeAutoConnect(resolved);
     _maybeRadioConnect(resolved);
@@ -479,6 +485,20 @@ class PeerDiscoveryController extends Notifier<PeerDiscoveryState> {
       ref.listen<Map<String, ChatSession>>(chatSessionManagerProvider, (_, __) {
         if (_peerSub == null || _lastScan.isEmpty) return;
         if (mapEquals(_handshakes(), _lastHandshakes)) return;
+        unawaited(_publish(_lastScan));
+      });
+      // The name a row shows comes from the roster, and the roster learns it
+      // after the handshake, not with it: a completed handshake first files
+      // the peer under the row's own label — "Anonymous" — and their signed
+      // announce puts the real name back some 70 ms later (1223 log). Without
+      // this the row kept the first answer until the next scan emission,
+      // which at the idle cadence is whenever the user pulls to refresh.
+      ref.listen<Map<String, KnownPeer>>(knownPeersControllerProvider, (_, __) {
+        if (_peerSub == null || _lastScan.isEmpty) return;
+        final roster = ref.read(knownPeersControllerProvider);
+        if (!namesOutOfDate(state.peers, (h) => _rosterNameOf(roster, h))) {
+          return;
+        }
         unawaited(_publish(_lastScan));
       });
     }
@@ -786,6 +806,21 @@ class PeerDiscoveryController extends Notifier<PeerDiscoveryState> {
     _peerSub = null;
     _adapterSub = null;
   }
+}
+
+/// Whether any identified row shows a name other than the one [nameOf] now
+/// gives for its identity.
+bool namesOutOfDate(
+  List<DiscoveredPeer> shown,
+  String? Function(String pubkeyHex) nameOf,
+) {
+  for (final peer in shown) {
+    final hex = peer.resolvedPubkeyHex;
+    if (hex == null) continue;
+    final name = nameOf(hex);
+    if (name != null && name != peer.advertisedName) return true;
+  }
+  return false;
 }
 
 /// Address → remote pubkey for every session whose handshake has finished.

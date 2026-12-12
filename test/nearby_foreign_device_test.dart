@@ -181,6 +181,22 @@ void main() {
       expect(rows.single.resolvedPubkeyHex, _tiVik);
     });
 
+    test('the announce putting the real name back makes the row out of date',
+        () {
+      // The 1223 report: the handshake filed ti.vik as "Anonymous", the row
+      // took that, and the announce's "ti.vik" 70 ms later never reached it.
+      final shown = resolveByHandshake(
+        [_row(_real), _row(_foreign)],
+        {_real: _tiVik},
+        nameOf: (_) => 'Anonymous',
+      );
+      expect(shown.first.advertisedName, 'Anonymous');
+      expect(namesOutOfDate(shown, (_) => 'Anonymous'), isFalse);
+      expect(namesOutOfDate(shown, (_) => 'ti.vik'), isTrue);
+      // Nobody we know: nothing to update.
+      expect(namesOutOfDate(shown, (_) => null), isFalse);
+    });
+
     test('a row already resolved from its rotating id is left alone', () {
       final rotated = _row(_real, resolved: 'ff' * 32);
       final out = resolveByHandshake([rotated], {_real: _tiVik});
