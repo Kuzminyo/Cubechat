@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { parseCard } from './card.js';
 import { MAX_FUTURE, MAX_PAST, POW_BITS, difficulty, verifyEvent } from './events.js';
-import { nameProblem, normalizeName } from './names.js';
+import { bareName, nameProblem, normalizeName } from './names.js';
 
 const DAY = 86_400;
 /// After a rename the old name keeps pointing at its owner this long, so
@@ -52,6 +52,11 @@ export function openRegistry({ path = ':memory:', now = () => Date.now() } = {})
     CREATE TABLE IF NOT EXISTS recoveries (
       name TEXT PRIMARY KEY, new_pub TEXT NOT NULL, card BLOB NOT NULL, token TEXT NOT NULL,
       token_until INTEGER NOT NULL, confirmed_at INTEGER, moves_at INTEGER);
+    -- A name is compared without its dots (names.js, bareName), so
+    -- "kuz.minyo" cannot be taken while somebody else owns "kuzminyo".
+    CREATE INDEX IF NOT EXISTS names_bare ON names (replace(name, '.', ''));
+    CREATE INDEX IF NOT EXISTS held_bare ON held (replace(name, '.', ''));
+    CREATE INDEX IF NOT EXISTS revoked_bare ON revoked (replace(name, '.', ''));
   `);
   const seconds = () => Math.floor(now() / 1000);
   // Nostr keys the moderator banned (push's banned.json). Refused a name
@@ -62,6 +67,9 @@ export function openRegistry({ path = ':memory:', now = () => Date.now() } = {})
     byPub: db.prepare('SELECT * FROM names WHERE nostr_pub = ?'),
     held: db.prepare('SELECT * FROM held WHERE name = ?'),
     revoked: db.prepare('SELECT 1 FROM revoked WHERE name = ?'),
+    namesBare: db.prepare("SELECT nostr_pub FROM names WHERE replace(name, '.', '') = ?"),
+    heldBare: db.prepare("SELECT nostr_pub, until FROM held WHERE replace(name, '.', '') = ?"),
+    revokedBare: db.prepare("SELECT 1 FROM revoked WHERE replace(name, '.', '') = ?"),
     revoke: db.prepare('INSERT OR REPLACE INTO revoked (name, reason, at) VALUES (?, ?, ?)'),
     seen: db.prepare('SELECT 1 FROM seen WHERE id = ?'),
     remember: db.prepare('INSERT INTO seen (id, at) VALUES (?, ?)'),
@@ -92,11 +100,17 @@ export function openRegistry({ path = ':memory:', now = () => Date.now() } = {})
   function blocked(name, pub) {
     const problem = nameProblem(name);
     if (problem) return problem;
-    if (q.revoked.get(name)) return 'reserved';
-    const owner = q.byName.get(name);
-    if (owner && owner.nostr_pub !== pub) return 'taken';
-    const held = q.held.get(name);
-    if (held && held.nostr_pub !== pub && held.until > seconds()) return 'taken';
+    return lookalike(name, pub);
+  }
+
+  /// Whether [name], or the same name with its dots moved or dropped, is
+  /// revoked, or owned or held by a key other than [pub] (null: any key).
+  function lookalike(name, pub) {
+    const bare = bareName(name);
+    if (q.revokedBare.get(bare)) return 'reserved';
+    const t = seconds();
+    if (q.namesBare.all(bare).some((r) => r.nostr_pub !== pub)) return 'taken';
+    if (q.heldBare.all(bare).some((h) => h.nostr_pub !== pub && h.until > t)) return 'taken';
     return null;
   }
 
@@ -313,11 +327,8 @@ export function openRegistry({ path = ':memory:', now = () => Date.now() } = {})
     const name = normalizeName(raw);
     const problem = nameProblem(name);
     if (problem) return { available: false, reason: problem };
-    if (q.revoked.get(name)) return { available: false, reason: 'reserved' };
-    if (q.byName.get(name)) return { available: false, reason: 'taken' };
-    const held = q.held.get(name);
-    if (held && held.until > seconds()) return { available: false, reason: 'taken' };
-    return { available: true };
+    const why = lookalike(name, null);
+    return why ? { available: false, reason: why } : { available: true };
   }
 
   function revoke({ name, npub, reason = '' }) {

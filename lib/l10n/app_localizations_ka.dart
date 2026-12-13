@@ -3849,7 +3849,7 @@ class AppLocalizationsKa extends AppLocalizations {
       'თქვენი @სახელი თქვენს საკონტაქტო ბარათზე მიუთითებს. სერვერი ინახავს მხოლოდ სახელს და თქვენს საჯარო ბარათს — არასოდეს თქვენს შეტყობინებებს.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 და _, 3–20 სიმბოლო';
+  String get cubeIdFieldHint => 'a–z, 0–9, _ და ., 3–20 სიმბოლო';
 
   @override
   String get cubeIdAvailable => 'თავისუფალია';
@@ -3861,7 +3861,8 @@ class AppLocalizationsKa extends AppLocalizations {
   String get cubeIdReserved => 'დაუშვებელია';
 
   @override
-  String get cubeIdInvalid => 'მხოლოდ a–z, 0–9 და _, 3–20 სიმბოლო';
+  String get cubeIdInvalid =>
+      'მხოლოდ a–z, 0–9, _ და . (არა დასაწყისში ან ბოლოში), 3–20 სიმბოლო';
 
   @override
   String get cubeIdClaim => 'დაკავება';

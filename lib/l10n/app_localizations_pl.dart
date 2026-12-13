@@ -3912,7 +3912,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Twoja @nazwa wskazuje na twoją wizytówkę. Serwer przechowuje tylko nazwę i publiczną wizytówkę — nigdy twoje wiadomości.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 i _, 3–20 znaków';
+  String get cubeIdFieldHint => 'a–z, 0–9, _ i ., 3–20 znaków';
 
   @override
   String get cubeIdAvailable => 'Dostępna';
@@ -3924,7 +3924,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get cubeIdReserved => 'Niedozwolona';
 
   @override
-  String get cubeIdInvalid => 'Tylko a–z, 0–9 i _, 3–20 znaków';
+  String get cubeIdInvalid =>
+      'Tylko a–z, 0–9, _ i . (nie na początku ani na końcu), 3–20 znaków';
 
   @override
   String get cubeIdClaim => 'Zajmij tę nazwę';

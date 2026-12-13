@@ -3895,7 +3895,7 @@ class AppLocalizationsRo extends AppLocalizations {
       '@numele tău trimite la cardul tău de contact. Serverul păstrează doar numele și cardul tău public — niciodată mesajele.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 și _, 3–20 de caractere';
+  String get cubeIdFieldHint => 'a–z, 0–9, _ și ., 3–20 de caractere';
 
   @override
   String get cubeIdAvailable => 'Disponibil';
@@ -3907,7 +3907,8 @@ class AppLocalizationsRo extends AppLocalizations {
   String get cubeIdReserved => 'Nepermis';
 
   @override
-  String get cubeIdInvalid => 'Doar a–z, 0–9 și _, 3–20 de caractere';
+  String get cubeIdInvalid =>
+      'Doar a–z, 0–9, _ și . (nu la început sau la sfârșit), 3–20 de caractere';
 
   @override
   String get cubeIdClaim => 'Ia acest nume';

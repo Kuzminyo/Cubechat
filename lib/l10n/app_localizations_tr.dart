@@ -3849,7 +3849,7 @@ class AppLocalizationsTr extends AppLocalizations {
       '@adınız kişi kartınızı gösterir. Sunucu yalnızca adı ve herkese açık kartınızı saklar — mesajlarınızı asla.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 ve _, 3–20 karakter';
+  String get cubeIdFieldHint => 'a–z, 0–9, _ ve ., 3–20 karakter';
 
   @override
   String get cubeIdAvailable => 'Uygun';
@@ -3861,7 +3861,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get cubeIdReserved => 'İzin verilmiyor';
 
   @override
-  String get cubeIdInvalid => 'Yalnızca a–z, 0–9 ve _, 3–20 karakter';
+  String get cubeIdInvalid =>
+      'Yalnızca a–z, 0–9, _ ve . (başta veya sonda değil), 3–20 karakter';
 
   @override
   String get cubeIdClaim => 'Bu adı al';

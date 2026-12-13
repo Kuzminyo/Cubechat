@@ -3735,7 +3735,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'あなたの @名前 は連絡先カードにつながります。サーバーに保存されるのは名前と公開カードだけで、メッセージは保存されません。';
 
   @override
-  String get cubeIdFieldHint => 'a–z、0–9、_ で3〜20文字';
+  String get cubeIdFieldHint => 'a–z、0–9、_、. で3〜20文字';
 
   @override
   String get cubeIdAvailable => '使用可能';
@@ -3747,7 +3747,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cubeIdReserved => '使用不可';
 
   @override
-  String get cubeIdInvalid => 'a–z、0–9、_ のみ、3〜20文字';
+  String get cubeIdInvalid => 'a–z、0–9、_、. のみ(. は先頭・末尾不可)、3〜20文字';
 
   @override
   String get cubeIdClaim => 'この名前を取得';
