@@ -179,7 +179,17 @@ class HomeWidgetSync {
     if (pictured != null &&
         pictured.focus == spot.focus &&
         _distanceMetres(pictured, spot) < moveMetres) {
-      // Same place: only the time under it may have moved on.
+      // Same place: only the time under it may have moved on. The
+      // picture's own coordinates are kept, so small steps cannot add up to
+      // a walk the picture never followed.
+      _pictured = HomeWidgetSpot(
+        focus: pictured.focus,
+        name: spot.name,
+        latitude: pictured.latitude,
+        longitude: pictured.longitude,
+        at: spot.at,
+        photo: pictured.photo,
+      );
       unawaited(_publishCaption());
       return;
     }
@@ -189,8 +199,9 @@ class HomeWidgetSync {
       final wait = snapshotEvery - _clock().difference(last);
       if (wait > Duration.zero) {
         _later?.cancel();
+        // The caption is left alone: a newer time under the old picture
+        // would say they are still where they no longer are.
         _later = Timer(wait, _evaluate);
-        unawaited(_publishCaption());
         return;
       }
     }
@@ -221,7 +232,7 @@ class HomeWidgetSync {
     }
     _pictured = taken.spot;
     _picturedAt = _clock();
-    _caption = _captionFor(_spot ?? taken.spot);
+    _caption = _captionFor(taken.spot);
     await _bridge.setMap(_caption!, picture);
     // A newer position may have come in while this one was photographed.
     _evaluate();
@@ -273,7 +284,9 @@ class HomeWidgetSync {
 
   Future<void> _publishCaption() async {
     if (_locked || !_following) return;
-    final caption = _captionFor(_spot);
+    // With a picture on the widget, its caption is the pictured place's —
+    // never a position the picture does not show.
+    final caption = _captionFor(_pictured ?? _spot);
     if (_pictured == null) {
       // Nothing to keep: the name and the "no position" line, no picture.
       if (caption == _caption) return;

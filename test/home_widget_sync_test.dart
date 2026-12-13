@@ -119,6 +119,23 @@ void main() {
     });
   });
 
+  test('a move still waiting for its picture leaves the old caption alone',
+      () async {
+    final sync = build()..setSpot(null, _spot());
+    await sync.offerShot(sync.shot.value!, _png);
+    final captions = bridge.captions.length;
+
+    now = now.add(const Duration(seconds: 30));
+    sync.setSpot(
+      null,
+      _spot(lat: 48.5 + _farther, at: DateTime(2026, 12, 13, 14, 33)),
+    );
+    await pumpEventQueue();
+    // A newer time under the old picture would say she is still there.
+    expect(bridge.captions, hasLength(captions));
+    expect(bridge.maps.last.$1.at, DateTime(2026, 12, 13, 14, 32));
+  });
+
   test('following somebody else takes the old picture away at once',
       () async {
     final sync = build()..setSpot(null, _spot(name: 'You'));
