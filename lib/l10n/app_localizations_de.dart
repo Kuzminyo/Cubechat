@@ -1644,6 +1644,35 @@ class AppLocalizationsDe extends AppLocalizations {
   String get appLockOff => 'App-Sperre ist aus';
 
   @override
+  String get appLockDuressTitle => 'Notfallcode';
+
+  @override
+  String get appLockDuressOn => 'An';
+
+  @override
+  String get appLockDuressOff => 'Aus';
+
+  @override
+  String get appLockDuressSetTitle => 'Notfallcode festlegen';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Gibst du ihn auf dem Sperrbildschirm statt deines Codes ein, wird alles auf diesem Telefon still gelöscht und die App öffnet sich wie frisch installiert. Er muss sich von deinem Code unterscheiden.';
+
+  @override
+  String get appLockDuressOffTitle => 'Notfallcode entfernen';
+
+  @override
+  String get appLockDuressSame =>
+      'Das ist dein Entsperrcode – wähle einen anderen';
+
+  @override
+  String get appLockDuressSaved => 'Notfallcode festgelegt';
+
+  @override
+  String get appLockDuressRemoved => 'Notfallcode entfernt';
+
+  @override
   String get avatarSet => 'Foto wählen';
 
   @override

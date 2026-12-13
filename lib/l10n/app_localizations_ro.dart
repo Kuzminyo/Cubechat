@@ -1648,6 +1648,35 @@ class AppLocalizationsRo extends AppLocalizations {
   String get appLockOff => 'Blocarea aplicației e dezactivată';
 
   @override
+  String get appLockDuressTitle => 'Cod de constrângere';
+
+  @override
+  String get appLockDuressOn => 'Activat';
+
+  @override
+  String get appLockDuressOff => 'Dezactivat';
+
+  @override
+  String get appLockDuressSetTitle => 'Setează un cod de constrângere';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Tastat pe ecranul de blocare în locul codului tău, șterge în tăcere tot de pe acest telefon, iar aplicația se deschide ca proaspăt instalată. Trebuie să difere de codul tău.';
+
+  @override
+  String get appLockDuressOffTitle => 'Elimină codul de constrângere';
+
+  @override
+  String get appLockDuressSame =>
+      'Acesta e codul tău de deblocare — alege altul';
+
+  @override
+  String get appLockDuressSaved => 'Cod de constrângere setat';
+
+  @override
+  String get appLockDuressRemoved => 'Cod de constrângere eliminat';
+
+  @override
   String get avatarSet => 'Alege o fotografie';
 
   @override

@@ -1587,6 +1587,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appLockOff => '앱 잠금 꺼짐';
 
   @override
+  String get appLockDuressTitle => '강압 코드';
+
+  @override
+  String get appLockDuressOn => '켜짐';
+
+  @override
+  String get appLockDuressOff => '꺼짐';
+
+  @override
+  String get appLockDuressSetTitle => '강압 코드 설정';
+
+  @override
+  String get appLockDuressSetHint =>
+      '잠금 화면에서 내 코드 대신 입력하면 이 휴대폰의 모든 것이 조용히 지워지고 앱은 방금 설치한 것처럼 열립니다. 내 코드와 달라야 합니다.';
+
+  @override
+  String get appLockDuressOffTitle => '강압 코드 삭제';
+
+  @override
+  String get appLockDuressSame => '잠금 해제 코드입니다. 다른 코드를 선택하세요';
+
+  @override
+  String get appLockDuressSaved => '강압 코드가 설정되었습니다';
+
+  @override
+  String get appLockDuressRemoved => '강압 코드가 삭제되었습니다';
+
+  @override
   String get avatarSet => '사진 선택';
 
   @override

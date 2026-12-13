@@ -1658,6 +1658,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appLockOff => 'قفل التطبيق متوقف';
 
   @override
+  String get appLockDuressTitle => 'رمز الإكراه';
+
+  @override
+  String get appLockDuressOn => 'مفعّل';
+
+  @override
+  String get appLockDuressOff => 'متوقف';
+
+  @override
+  String get appLockDuressSetTitle => 'تعيين رمز الإكراه';
+
+  @override
+  String get appLockDuressSetHint =>
+      'إذا أدخلته في شاشة القفل بدلًا من رمزك، يُمحى كل شيء على هذا الهاتف بصمت ويفتح التطبيق كأنه مثبّت للتو. يجب أن يختلف عن رمزك.';
+
+  @override
+  String get appLockDuressOffTitle => 'إزالة رمز الإكراه';
+
+  @override
+  String get appLockDuressSame => 'هذا رمز فتح القفل الخاص بك — اختر رمزًا آخر';
+
+  @override
+  String get appLockDuressSaved => 'تم تعيين رمز الإكراه';
+
+  @override
+  String get appLockDuressRemoved => 'تمت إزالة رمز الإكراه';
+
+  @override
   String get avatarSet => 'اختيار صورة';
 
   @override

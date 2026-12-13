@@ -1568,6 +1568,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockOff => '应用锁已关闭';
 
   @override
+  String get appLockDuressTitle => '胁迫密码';
+
+  @override
+  String get appLockDuressOn => '开';
+
+  @override
+  String get appLockDuressOff => '关';
+
+  @override
+  String get appLockDuressSetTitle => '设置胁迫密码';
+
+  @override
+  String get appLockDuressSetHint =>
+      '在锁屏上用它代替你的密码输入，这部手机上的一切都会被悄悄清除，应用会像刚安装一样打开。它必须与你的密码不同。';
+
+  @override
+  String get appLockDuressOffTitle => '移除胁迫密码';
+
+  @override
+  String get appLockDuressSame => '这是你的解锁密码，请换一个';
+
+  @override
+  String get appLockDuressSaved => '已设置胁迫密码';
+
+  @override
+  String get appLockDuressRemoved => '已移除胁迫密码';
+
+  @override
   String get avatarSet => '选择照片';
 
   @override

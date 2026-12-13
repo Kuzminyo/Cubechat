@@ -1652,6 +1652,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appLockOff => 'Блокировка выключена';
 
   @override
+  String get appLockDuressTitle => 'Аварийный код';
+
+  @override
+  String get appLockDuressOn => 'Вкл';
+
+  @override
+  String get appLockDuressOff => 'Выкл';
+
+  @override
+  String get appLockDuressSetTitle => 'Задать аварийный код';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Введите его на экране блокировки вместо своего кода — и всё на этом телефоне тихо сотрётся, а приложение откроется как только что установленное. Он должен отличаться от вашего кода.';
+
+  @override
+  String get appLockDuressOffTitle => 'Убрать аварийный код';
+
+  @override
+  String get appLockDuressSame => 'Это ваш код разблокировки — выберите другой';
+
+  @override
+  String get appLockDuressSaved => 'Аварийный код задан';
+
+  @override
+  String get appLockDuressRemoved => 'Аварийный код убран';
+
+  @override
   String get avatarSet => 'Выбрать фото';
 
   @override

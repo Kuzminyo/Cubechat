@@ -1657,6 +1657,34 @@ class AppLocalizationsPl extends AppLocalizations {
   String get appLockOff => 'Blokada aplikacji wyłączona';
 
   @override
+  String get appLockDuressTitle => 'Kod przymusu';
+
+  @override
+  String get appLockDuressOn => 'Wł.';
+
+  @override
+  String get appLockDuressOff => 'Wył.';
+
+  @override
+  String get appLockDuressSetTitle => 'Ustaw kod przymusu';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Wpisany na ekranie blokady zamiast Twojego kodu po cichu usuwa wszystko z tego telefonu, a aplikacja otwiera się jak świeżo zainstalowana. Musi różnić się od Twojego kodu.';
+
+  @override
+  String get appLockDuressOffTitle => 'Usuń kod przymusu';
+
+  @override
+  String get appLockDuressSame => 'To Twój kod odblokowania — wybierz inny';
+
+  @override
+  String get appLockDuressSaved => 'Kod przymusu ustawiony';
+
+  @override
+  String get appLockDuressRemoved => 'Kod przymusu usunięty';
+
+  @override
   String get avatarSet => 'Wybierz zdjęcie';
 
   @override

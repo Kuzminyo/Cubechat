@@ -1643,6 +1643,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get appLockOff => 'El bloqueo de la app está desactivado';
 
   @override
+  String get appLockDuressTitle => 'Código de coacción';
+
+  @override
+  String get appLockDuressOn => 'Activado';
+
+  @override
+  String get appLockDuressOff => 'Desactivado';
+
+  @override
+  String get appLockDuressSetTitle => 'Configurar código de coacción';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Si lo escribes en la pantalla de bloqueo en lugar de tu código, todo lo de este teléfono se borra en silencio y la app se abre como recién instalada. Debe ser distinto de tu código.';
+
+  @override
+  String get appLockDuressOffTitle => 'Quitar el código de coacción';
+
+  @override
+  String get appLockDuressSame => 'Ese es tu código de desbloqueo: elige otro';
+
+  @override
+  String get appLockDuressSaved => 'Código de coacción configurado';
+
+  @override
+  String get appLockDuressRemoved => 'Código de coacción eliminado';
+
+  @override
   String get avatarSet => 'Elegir foto';
 
   @override

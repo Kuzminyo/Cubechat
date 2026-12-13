@@ -1641,6 +1641,34 @@ class AppLocalizationsCs extends AppLocalizations {
   String get appLockOff => 'Zámek aplikace je vypnutý';
 
   @override
+  String get appLockDuressTitle => 'Nouzový kód';
+
+  @override
+  String get appLockDuressOn => 'Zapnuto';
+
+  @override
+  String get appLockDuressOff => 'Vypnuto';
+
+  @override
+  String get appLockDuressSetTitle => 'Nastavit nouzový kód';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Když ho zadáte na zamykací obrazovce místo svého kódu, vše v tomto telefonu se potichu smaže a aplikace se otevře jako čerstvě nainstalovaná. Musí se lišit od vašeho kódu.';
+
+  @override
+  String get appLockDuressOffTitle => 'Odebrat nouzový kód';
+
+  @override
+  String get appLockDuressSame => 'To je váš odemykací kód — zvolte jiný';
+
+  @override
+  String get appLockDuressSaved => 'Nouzový kód nastaven';
+
+  @override
+  String get appLockDuressRemoved => 'Nouzový kód odebrán';
+
+  @override
   String get avatarSet => 'Vybrat fotku';
 
   @override

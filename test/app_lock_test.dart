@@ -232,4 +232,101 @@ void main() {
     l.noteReturned();
     expect(container.read(appLockControllerProvider).locked, isTrue);
   });
+
+  group('duress code', () {
+    test('typed at the lock screen it starts the wipe and opens nothing',
+        () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final l = await lock(container);
+      await l.enable('4821');
+      expect(await l.setDuress('9999'), DuressSetResult.set);
+      expect(container.read(appLockControllerProvider).duressSet, isTrue);
+      l.noteLeft();
+      l.noteReturned();
+
+      // Accepted like a right code — no "wrong", no counted attempt — so
+      // whoever is watching sees the same thing either way.
+      expect(await l.unlock('9999'), isTrue);
+      expect(container.read(duressWipeProvider), isTrue);
+      final state = container.read(appLockControllerProvider);
+      expect(state.locked, isTrue, reason: 'the cover stays up for the wipe');
+      expect(state.wrongAttempts, 0);
+    });
+
+    test('the real code still opens the app and wipes nothing', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final l = await lock(container);
+      await l.enable('4821');
+      await l.setDuress('9999');
+      l.noteLeft();
+      l.noteReturned();
+
+      expect(await l.unlock('4821'), isTrue);
+      expect(container.read(appLockControllerProvider).locked, isFalse);
+      expect(container.read(duressWipeProvider), isFalse);
+    });
+
+    test('cannot be the unlock code, nor shorter than one', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final l = await lock(container);
+      await l.enable('4821');
+
+      expect(await l.setDuress('4821'), DuressSetResult.sameAsCode);
+      expect(await l.setDuress('99'), DuressSetResult.tooShort);
+      expect(container.read(appLockControllerProvider).duressSet, isFalse);
+    });
+
+    test('needs a lock to belong to', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final l = await lock(container);
+
+      expect(await l.setDuress('9999'), DuressSetResult.failed);
+    });
+
+    test('is removed only with the real code', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final l = await lock(container);
+      await l.enable('4821');
+      await l.setDuress('9999');
+
+      expect(await l.clearDuress('9999'), isFalse);
+      expect(await l.clearDuress('1111'), isFalse);
+      expect(container.read(appLockControllerProvider).duressSet, isTrue);
+      expect(await l.clearDuress('4821'), isTrue);
+      expect(container.read(appLockControllerProvider).duressSet, isFalse);
+      // Gone, not just hidden: typing it now is an ordinary wrong code.
+      l.noteLeft();
+      l.noteReturned();
+      expect(await l.unlock('9999'), isFalse);
+      expect(container.read(duressWipeProvider), isFalse);
+    });
+
+    test('survives a restart, and goes with the lock', () async {
+      final first = ProviderContainer();
+      final l1 = await lock(first);
+      await l1.enable('4821');
+      await l1.setDuress('9999');
+      first.dispose();
+
+      final second = ProviderContainer();
+      addTearDown(second.dispose);
+      final l2 = await lock(second);
+      expect(second.read(appLockControllerProvider).duressSet, isTrue);
+
+      // A lock switched off and on again starts without it: the new code may
+      // be the old duress code, and one code cannot both open and erase.
+      expect(await l2.disable('4821'), isTrue);
+      await l2.enable('9999');
+      expect(second.read(appLockControllerProvider).duressSet, isFalse);
+      l2.noteLeft();
+      l2.noteReturned();
+      expect(await l2.unlock('9999'), isTrue);
+      expect(second.read(duressWipeProvider), isFalse);
+    });
+  });
 }

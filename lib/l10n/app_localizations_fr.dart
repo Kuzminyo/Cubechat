@@ -1651,6 +1651,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appLockOff => 'Verrouillage désactivé';
 
   @override
+  String get appLockDuressTitle => 'Code de contrainte';
+
+  @override
+  String get appLockDuressOn => 'Activé';
+
+  @override
+  String get appLockDuressOff => 'Désactivé';
+
+  @override
+  String get appLockDuressSetTitle => 'Définir un code de contrainte';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Saisi sur l\'écran de verrouillage à la place de votre code, il efface discrètement tout sur ce téléphone et l\'app s\'ouvre comme fraîchement installée. Il doit être différent de votre code.';
+
+  @override
+  String get appLockDuressOffTitle => 'Supprimer le code de contrainte';
+
+  @override
+  String get appLockDuressSame =>
+      'C\'est votre code de déverrouillage — choisissez-en un autre';
+
+  @override
+  String get appLockDuressSaved => 'Code de contrainte défini';
+
+  @override
+  String get appLockDuressRemoved => 'Code de contrainte supprimé';
+
+  @override
   String get avatarSet => 'Choisir une photo';
 
   @override

@@ -1639,6 +1639,35 @@ class AppLocalizationsKk extends AppLocalizations {
   String get appLockOff => 'Қолданба құлпы өшірулі';
 
   @override
+  String get appLockDuressTitle => 'Апаттық код';
+
+  @override
+  String get appLockDuressOn => 'Қосулы';
+
+  @override
+  String get appLockDuressOff => 'Өшірулі';
+
+  @override
+  String get appLockDuressSetTitle => 'Апаттық код орнату';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Құлып экранында өз кодыңыздың орнына енгізсеңіз, осы телефондағының бәрі үнсіз өшіріледі, ал қолданба жаңа орнатылғандай ашылады. Ол сіздің кодыңыздан өзгеше болуы керек.';
+
+  @override
+  String get appLockDuressOffTitle => 'Апаттық кодты алып тастау';
+
+  @override
+  String get appLockDuressSame =>
+      'Бұл — құлыпты ашу кодыңыз, басқасын таңдаңыз';
+
+  @override
+  String get appLockDuressSaved => 'Апаттық код орнатылды';
+
+  @override
+  String get appLockDuressRemoved => 'Апаттық код алып тасталды';
+
+  @override
   String get avatarSet => 'Фото таңдау';
 
   @override

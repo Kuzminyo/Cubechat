@@ -1644,6 +1644,35 @@ class AppLocalizationsIt extends AppLocalizations {
   String get appLockOff => 'Blocco app disattivato';
 
   @override
+  String get appLockDuressTitle => 'Codice di emergenza';
+
+  @override
+  String get appLockDuressOn => 'Attivo';
+
+  @override
+  String get appLockDuressOff => 'Disattivo';
+
+  @override
+  String get appLockDuressSetTitle => 'Imposta un codice di emergenza';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Se lo digiti nella schermata di blocco al posto del tuo codice, tutto su questo telefono viene cancellato in silenzio e l\'app si apre come appena installata. Deve essere diverso dal tuo codice.';
+
+  @override
+  String get appLockDuressOffTitle => 'Rimuovi il codice di emergenza';
+
+  @override
+  String get appLockDuressSame =>
+      'Questo è il tuo codice di sblocco: scegline un altro';
+
+  @override
+  String get appLockDuressSaved => 'Codice di emergenza impostato';
+
+  @override
+  String get appLockDuressRemoved => 'Codice di emergenza rimosso';
+
+  @override
   String get avatarSet => 'Scegli una foto';
 
   @override

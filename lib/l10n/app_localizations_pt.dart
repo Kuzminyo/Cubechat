@@ -1645,6 +1645,35 @@ class AppLocalizationsPt extends AppLocalizations {
   String get appLockOff => 'Bloqueio do app desativado';
 
   @override
+  String get appLockDuressTitle => 'Código de coação';
+
+  @override
+  String get appLockDuressOn => 'Ativado';
+
+  @override
+  String get appLockDuressOff => 'Desativado';
+
+  @override
+  String get appLockDuressSetTitle => 'Definir código de coação';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Digitado na tela de bloqueio no lugar do seu código, ele apaga tudo neste celular em silêncio e o app abre como recém-instalado. Precisa ser diferente do seu código.';
+
+  @override
+  String get appLockDuressOffTitle => 'Remover o código de coação';
+
+  @override
+  String get appLockDuressSame =>
+      'Esse é o seu código de desbloqueio — escolha outro';
+
+  @override
+  String get appLockDuressSaved => 'Código de coação definido';
+
+  @override
+  String get appLockDuressRemoved => 'Código de coação removido';
+
+  @override
   String get avatarSet => 'Escolher foto';
 
   @override

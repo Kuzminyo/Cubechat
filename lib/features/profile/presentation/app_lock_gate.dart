@@ -25,7 +25,10 @@ class AppLockGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lock = ref.watch(appLockControllerProvider);
-    if (!lock.enabled || !lock.locked) return child;
+    // A duress wipe resets the lock long before it has erased the chats, so
+    // the cover stays up on the wipe's own flag until the last of it is gone.
+    final wiping = ref.watch(duressWipeProvider);
+    if (!wiping && (!lock.enabled || !lock.locked)) return child;
     return Stack(
       children: [
         // Kept in the tree, not thrown away: the conversation behind this is
@@ -93,6 +96,11 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final penalty = ref.watch(appLockControllerProvider).penaltyLeft;
+    // While a duress code is being acted on, the screen looks exactly like a
+    // right code being checked: keypad greyed, no error. This screen may also
+    // be rebuilt from scratch during the wipe (the terms gate above it resets),
+    // which loses `_checking` — so the flag is read from the provider too.
+    final wiping = ref.watch(duressWipeProvider);
     // Ticked here rather than by a timer of its own: the countdown only needs
     // to move while somebody is looking at it, and this widget is only on
     // screen while somebody is.
@@ -130,10 +138,12 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
                   title: '',
                   hint: '',
                   actionLabel: t.appLockUnlock,
-                  enabled: !_checking && penalty == Duration.zero,
-                  errorText: penalty > Duration.zero
-                      ? t.appLockWait(_mmss(penalty))
-                      : (_wrong ? t.appLockWrong : null),
+                  enabled: !_checking && !wiping && penalty == Duration.zero,
+                  errorText: wiping
+                      ? null
+                      : penalty > Duration.zero
+                          ? t.appLockWait(_mmss(penalty))
+                          : (_wrong ? t.appLockWrong : null),
                   onSubmit: (code) => unawaited(_submit(code)),
                 ),
               ],

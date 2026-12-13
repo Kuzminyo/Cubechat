@@ -293,6 +293,12 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
                 DebugLog.instance.log('LINK', 'link stream failed: $e'),
           );
     }
+    // A duress code typed at the lock screen. Wiped from here, on the root's
+    // `ref`, because this is the one widget the wipe does not rebuild — see
+    // [DuressWipe].
+    ref.listenManual<bool>(duressWipeProvider, (was, now) {
+      if (now && was != true) unawaited(_duressWipe());
+    });
     // Cold start via a notification tap: open that chat after first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       unawaited(_checkDeadMansSwitch());
@@ -416,6 +422,18 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
           .read(messagingServiceProvider)
           .announcePresence(online: true, arriving: true),
     );
+  }
+
+  /// Erase everything behind the lock screen, which stays up until it is done.
+  ///
+  /// Nothing logged: a debug line saying a duress code was used is exactly
+  /// the trace this exists to leave nowhere.
+  Future<void> _duressWipe() async {
+    try {
+      await emergencyWipe(ref);
+    } finally {
+      if (mounted) ref.read(duressWipeProvider.notifier).finish();
+    }
   }
 
   /// Wipe if nobody has opened this app for as long as its owner said.

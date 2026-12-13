@@ -1635,6 +1635,34 @@ class AppLocalizationsKa extends AppLocalizations {
   String get appLockOff => 'აპის დაბლოკვა გამორთულია';
 
   @override
+  String get appLockDuressTitle => 'იძულების კოდი';
+
+  @override
+  String get appLockDuressOn => 'ჩართ.';
+
+  @override
+  String get appLockDuressOff => 'გამორთ.';
+
+  @override
+  String get appLockDuressSetTitle => 'იძულების კოდის დაყენება';
+
+  @override
+  String get appLockDuressSetHint =>
+      'თუ დაბლოკვის ეკრანზე თქვენი კოდის ნაცვლად შეიყვანთ, ამ ტელეფონზე ყველაფერი ჩუმად წაიშლება და აპი ახლად დაყენებულივით გაიხსნება. ის თქვენი კოდისგან განსხვავებული უნდა იყოს.';
+
+  @override
+  String get appLockDuressOffTitle => 'იძულების კოდის წაშლა';
+
+  @override
+  String get appLockDuressSame => 'ეს თქვენი განბლოკვის კოდია — აირჩიეთ სხვა';
+
+  @override
+  String get appLockDuressSaved => 'იძულების კოდი დაყენებულია';
+
+  @override
+  String get appLockDuressRemoved => 'იძულების კოდი წაიშალა';
+
+  @override
   String get avatarSet => 'ფოტოს არჩევა';
 
   @override

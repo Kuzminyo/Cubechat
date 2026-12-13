@@ -1586,6 +1586,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appLockOff => 'アプリロックはオフです';
 
   @override
+  String get appLockDuressTitle => '緊急コード';
+
+  @override
+  String get appLockDuressOn => 'オン';
+
+  @override
+  String get appLockDuressOff => 'オフ';
+
+  @override
+  String get appLockDuressSetTitle => '緊急コードを設定';
+
+  @override
+  String get appLockDuressSetHint =>
+      'ロック画面でいつものコードの代わりに入力すると、この端末のすべてが静かに消去され、アプリはインストール直後の状態で開きます。いつものコードとは別のものにしてください。';
+
+  @override
+  String get appLockDuressOffTitle => '緊急コードを削除';
+
+  @override
+  String get appLockDuressSame => 'それはロック解除コードです。別のコードを選んでください';
+
+  @override
+  String get appLockDuressSaved => '緊急コードを設定しました';
+
+  @override
+  String get appLockDuressRemoved => '緊急コードを削除しました';
+
+  @override
   String get avatarSet => '写真を選択';
 
   @override

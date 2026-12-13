@@ -1169,6 +1169,91 @@ Future<String?> _askForCode(
   );
 }
 
+/// The duress code: a second code that erases everything when it is typed at
+/// the lock screen instead of the real one.
+///
+/// Set with the keypad the lock already uses, and taken away only with the
+/// real code — the same rule as switching the lock off. The explanation is the
+/// hint of the keypad sheet itself, so it is read at the one moment it
+/// matters: while choosing the code.
+class _DuressRow extends ConsumerWidget {
+  const _DuressRow({required this.on});
+
+  final bool on;
+
+  Future<void> _tap(BuildContext context, WidgetRef ref) async {
+    final t = AppLocalizations.of(context);
+    final lock = ref.read(appLockControllerProvider.notifier);
+    final code = await _askForCode(
+      context,
+      title: on ? t.appLockDuressOffTitle : t.appLockDuressSetTitle,
+      hint: on ? t.appLockOffHint : t.appLockDuressSetHint,
+    );
+    if (code == null || code.isEmpty || !context.mounted) return;
+    if (on) {
+      final ok = await lock.clearDuress(code);
+      if (!context.mounted) return;
+      showGlassToast(
+        context,
+        ok ? t.appLockDuressRemoved : t.appLockWrong,
+        tone: ok ? ToastTone.success : ToastTone.danger,
+      );
+      return;
+    }
+    final result = await lock.setDuress(code);
+    if (!context.mounted) return;
+    final ok = result == DuressSetResult.set;
+    showGlassToast(
+      context,
+      switch (result) {
+        DuressSetResult.set => t.appLockDuressSaved,
+        DuressSetResult.sameAsCode => t.appLockDuressSame,
+        DuressSetResult.tooShort || DuressSetResult.failed => t.appLockWrong,
+      },
+      icon: ok ? Icons.lock_rounded : null,
+      tone: ok ? ToastTone.success : ToastTone.danger,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => unawaited(_tap(context, ref)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              Icons.gpp_maybe_outlined,
+              size: AppMenu.rowIcon,
+              color: AppColors.textOnGlassDim,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                t.appLockDuressTitle,
+                style: TextStyle(color: AppColors.textOnGlass, fontSize: 14),
+              ),
+            ),
+            Text(
+              on ? t.appLockDuressOn : t.appLockDuressOff,
+              style: TextStyle(color: AppColors.textOnGlassDim, fontSize: 13),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppColors.textOnGlassFaint,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The hours in which the phone stays quiet.
 ///
 /// A switch and, once it is on, the two ends of the night. Muting is per chat
@@ -1326,6 +1411,7 @@ class _AppLockTile extends ConsumerWidget {
         if (lock.enabled) ...[
           const SizedBox(height: 10),
           _GraceRow(seconds: lock.graceSeconds),
+          _DuressRow(on: lock.duressSet),
         ],
       ],
     );

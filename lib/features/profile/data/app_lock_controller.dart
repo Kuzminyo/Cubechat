@@ -32,10 +32,16 @@ class AppLockState {
     this.graceSeconds = 0,
     this.wrongAttempts = 0,
     this.penaltyUntil,
+    this.duressSet = false,
   });
 
   /// The switch.
   final bool enabled;
+
+  /// Whether a second, duress code is set — see [AppLockController.setDuress].
+  /// Never true while the lock itself is off: a duress code is only ever typed
+  /// at the lock screen, and with no lock there is no screen to type it on.
+  final bool duressSet;
 
   /// Whether the code is being asked for right now. Always false when the
   /// switch is off.
@@ -76,6 +82,7 @@ class AppLockState {
     int? wrongAttempts,
     DateTime? penaltyUntil,
     bool clearPenalty = false,
+    bool? duressSet,
   }) =>
       AppLockState(
         enabled: enabled ?? this.enabled,
@@ -83,6 +90,7 @@ class AppLockState {
         graceSeconds: graceSeconds ?? this.graceSeconds,
         wrongAttempts: wrongAttempts ?? this.wrongAttempts,
         penaltyUntil: clearPenalty ? null : (penaltyUntil ?? this.penaltyUntil),
+        duressSet: duressSet ?? this.duressSet,
       );
 
   @override
@@ -92,11 +100,33 @@ class AppLockState {
       other.locked == locked &&
       other.graceSeconds == graceSeconds &&
       other.wrongAttempts == wrongAttempts &&
-      other.penaltyUntil == penaltyUntil;
+      other.penaltyUntil == penaltyUntil &&
+      other.duressSet == duressSet;
 
   @override
-  int get hashCode =>
-      Object.hash(enabled, locked, graceSeconds, wrongAttempts, penaltyUntil);
+  int get hashCode => Object.hash(
+        enabled,
+        locked,
+        graceSeconds,
+        wrongAttempts,
+        penaltyUntil,
+        duressSet,
+      );
+}
+
+/// What setting a duress code came to.
+enum DuressSetResult {
+  set,
+
+  /// Shorter than the lock's own minimum.
+  tooShort,
+
+  /// The same as the unlock code. Refused, because one code cannot both open
+  /// the app and erase it.
+  sameAsCode,
+
+  /// No lock to attach it to, or the settings box would not take it.
+  failed,
 }
 
 class AppLockController extends Notifier<AppLockState> {
@@ -105,6 +135,8 @@ class AppLockController extends Notifier<AppLockState> {
   static const _graceKey = 'app.lock.grace';
   static const _penaltyKey = 'app.lock.penalty';
   static const _attemptsKey = 'app.lock.attempts';
+  static const _duressHashKey = 'app.lock.duress.hash';
+  static const _duressSaltKey = 'app.lock.duress.salt';
 
   /// The waits a wrong code earns, after the third one in a row.
   ///
@@ -167,6 +199,7 @@ class AppLockController extends Notifier<AppLockState> {
           : DateTime.fromMillisecondsSinceEpoch(penaltyMs);
       final hash = box.get(_hashKey) as String?;
       final on = hash != null && hash.isNotEmpty;
+      final duress = box.get(_duressHashKey) as String?;
       state = state.copyWith(
         // Locked on arrival when there is a code: a cold start is the case
         // this exists for.
@@ -175,6 +208,7 @@ class AppLockController extends Notifier<AppLockState> {
         graceSeconds: grace,
         wrongAttempts: attempts,
         penaltyUntil: penaltyUntil,
+        duressSet: on && duress != null && duress.isNotEmpty,
       );
     } catch (e) {
       debugPrint('AppLock load failed: $e');
@@ -222,6 +256,10 @@ class AppLockController extends Notifier<AppLockState> {
     try {
       await box.put(_saltKey, salt);
       await box.put(_hashKey, await _hash(code, salt));
+      // A new code starts without a duress code: the old one may be the very
+      // code just chosen, and then typing it would both open and erase.
+      await box.delete(_duressHashKey);
+      await box.delete(_duressSaltKey);
     } catch (e) {
       debugPrint('AppLock persist failed: $e');
       return false;
@@ -237,6 +275,9 @@ class AppLockController extends Notifier<AppLockState> {
     try {
       await _box?.delete(_hashKey);
       await _box?.delete(_saltKey);
+      // The duress code lives only on the lock screen, which is going.
+      await _box?.delete(_duressHashKey);
+      await _box?.delete(_duressSaltKey);
     } catch (e) {
       debugPrint('AppLock clear failed: $e');
       return false;
@@ -252,14 +293,71 @@ class AppLockController extends Notifier<AppLockState> {
     return await _hash(code, salt) == hash;
   }
 
-  /// The answer at the lock screen.
+  Future<bool> _isDuress(String code) async {
+    final hash = _box?.get(_duressHashKey) as String?;
+    final salt = _box?.get(_duressSaltKey) as String?;
+    if (hash == null || salt == null) return false;
+    return await _hash(code, salt) == hash;
+  }
+
+  /// Set a second code that, typed at the lock screen instead of the real
+  /// one, erases everything and leaves the app as if just installed.
+  ///
+  /// For the moment the lock was made for and cannot help with: somebody
+  /// standing over the owner and telling them to open the app. Typing a code
+  /// is what they expect to see, so it is the one gesture that can be made in
+  /// front of them — a triple tap on the title is not. Stored exactly like
+  /// the real code, salted and hashed under its own salt, so the box does not
+  /// show whether the two are related.
+  Future<DuressSetResult> setDuress(String code) async {
+    if (code.length < 4) return DuressSetResult.tooShort;
+    await loaded;
+    final box = _box;
+    if (box == null || !state.enabled) return DuressSetResult.failed;
+    if (await verify(code)) return DuressSetResult.sameAsCode;
+    final salt = _mintSalt();
+    try {
+      await box.put(_duressSaltKey, salt);
+      await box.put(_duressHashKey, await _hash(code, salt));
+    } catch (e) {
+      debugPrint('AppLock duress persist failed: $e');
+      return DuressSetResult.failed;
+    }
+    state = state.copyWith(duressSet: true);
+    return DuressSetResult.set;
+  }
+
+  /// Take the duress code away. Only with the real code, the same rule as
+  /// turning the lock off.
+  Future<bool> clearDuress(String code) async {
+    if (!await verify(code)) return false;
+    try {
+      await _box?.delete(_duressHashKey);
+      await _box?.delete(_duressSaltKey);
+    } catch (e) {
+      debugPrint('AppLock duress clear failed: $e');
+      return false;
+    }
+    state = state.copyWith(duressSet: false);
+    return true;
+  }
+
   /// The answer at the lock screen, with the cost of a wrong one.
+  ///
+  /// True when the code was accepted: the owner's own opens the app, and the
+  /// duress code starts the wipe ([duressWipeProvider]) with the lock screen
+  /// still up. Both read as the same success to whoever is watching, which is
+  /// the point — a duress code that buzzed "wrong" first would be a tell.
   ///
   /// Refuses outright while a penalty is running — checking the code first
   /// would turn the wait into a rate limit somebody can simply wait out while
   /// still learning, one guess per window, whether each guess was right.
   Future<bool> unlock(String code) async {
     if (state.isPenalised) return false;
+    if (await _isDuress(code)) {
+      ref.read(duressWipeProvider.notifier).start();
+      return true;
+    }
     if (!await verify(code)) {
       await _noteWrongCode();
       return false;
@@ -358,6 +456,8 @@ class AppLockController extends Notifier<AppLockState> {
     try {
       await _box?.delete(_hashKey);
       await _box?.delete(_saltKey);
+      await _box?.delete(_duressHashKey);
+      await _box?.delete(_duressSaltKey);
     } catch (_) {}
     state = const AppLockState();
   }
@@ -365,3 +465,26 @@ class AppLockController extends Notifier<AppLockState> {
 
 final appLockControllerProvider =
     NotifierProvider<AppLockController, AppLockState>(AppLockController.new);
+
+/// True from the moment a duress code is accepted until the wipe it started
+/// has finished.
+///
+/// A provider of its own, apart from the lock's state, for two reasons. The
+/// wipe resets the lock halfway through — `enabled` goes false long before the
+/// chats are gone — so `AppLockGate` covers the app on this flag as well, or
+/// the conversations would be on screen while they were being erased. And the
+/// wipe is run by the app's root (`app.dart`), not by the lock screen that
+/// accepted the code: the wipe resets the terms gate above the lock screen,
+/// which rebuilds it, and a wipe running on a widget's `ref` would stop dead
+/// with "ref after the widget was disposed" halfway through. Nothing in the
+/// wipe invalidates this provider, so it outlives everything it erases.
+class DuressWipe extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void start() => state = true;
+
+  void finish() => state = false;
+}
+
+final duressWipeProvider = NotifierProvider<DuressWipe, bool>(DuressWipe.new);

@@ -514,6 +514,22 @@ class NotificationService {
     await _syncBadge();
   }
 
+  /// Take down every banner this app has posted and zero the badge.
+  ///
+  /// For a wipe. The banners are drawn by the system, not the app, so erasing
+  /// the messages left each one in the shade with its sender and text — a
+  /// "fresh install" with yesterday's conversations one swipe down.
+  Future<void> clearAll() async {
+    _threads.clear();
+    _appUnread = 0;
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {
+      // No plugin (tests, a desktop build without one): nothing was posted.
+    }
+    await _syncBadge();
+  }
+
   /// Push the running total to the app icon.
   ///
   /// `flutter_local_notifications` can only set a badge as part of *showing*

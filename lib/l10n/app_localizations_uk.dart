@@ -1641,6 +1641,34 @@ class AppLocalizationsUk extends AppLocalizations {
   String get appLockOff => 'Замок вимкнено';
 
   @override
+  String get appLockDuressTitle => 'Аварійний код';
+
+  @override
+  String get appLockDuressOn => 'Увімк.';
+
+  @override
+  String get appLockDuressOff => 'Вимк.';
+
+  @override
+  String get appLockDuressSetTitle => 'Задати аварійний код';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Введіть його на екрані блокування замість свого коду — і все на цьому телефоні тихо зітреться, а застосунок відкриється, ніби щойно встановлений. Він має відрізнятися від вашого коду.';
+
+  @override
+  String get appLockDuressOffTitle => 'Прибрати аварійний код';
+
+  @override
+  String get appLockDuressSame => 'Це ваш код розблокування — оберіть інший';
+
+  @override
+  String get appLockDuressSaved => 'Аварійний код задано';
+
+  @override
+  String get appLockDuressRemoved => 'Аварійний код прибрано';
+
+  @override
   String get avatarSet => 'Обрати фото';
 
   @override

@@ -1639,6 +1639,35 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appLockOff => 'Uygulama kilidi kapalı';
 
   @override
+  String get appLockDuressTitle => 'Baskı kodu';
+
+  @override
+  String get appLockDuressOn => 'Açık';
+
+  @override
+  String get appLockDuressOff => 'Kapalı';
+
+  @override
+  String get appLockDuressSetTitle => 'Baskı kodu belirle';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Kilit ekranında kendi kodun yerine girildiğinde bu telefondaki her şeyi sessizce siler ve uygulama yeni yüklenmiş gibi açılır. Kendi kodundan farklı olmalı.';
+
+  @override
+  String get appLockDuressOffTitle => 'Baskı kodunu kaldır';
+
+  @override
+  String get appLockDuressSame =>
+      'Bu senin kilit açma kodun — başka bir tane seç';
+
+  @override
+  String get appLockDuressSaved => 'Baskı kodu belirlendi';
+
+  @override
+  String get appLockDuressRemoved => 'Baskı kodu kaldırıldı';
+
+  @override
   String get avatarSet => 'Fotoğraf seç';
 
   @override

@@ -1630,6 +1630,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockOff => 'App lock is off';
 
   @override
+  String get appLockDuressTitle => 'Duress code';
+
+  @override
+  String get appLockDuressOn => 'On';
+
+  @override
+  String get appLockDuressOff => 'Off';
+
+  @override
+  String get appLockDuressSetTitle => 'Set a duress code';
+
+  @override
+  String get appLockDuressSetHint =>
+      'Type it on the lock screen instead of your code and everything on this phone is silently erased; the app opens as if just installed. It must differ from your code.';
+
+  @override
+  String get appLockDuressOffTitle => 'Remove the duress code';
+
+  @override
+  String get appLockDuressSame => 'That is your unlock code — choose another';
+
+  @override
+  String get appLockDuressSaved => 'Duress code set';
+
+  @override
+  String get appLockDuressRemoved => 'Duress code removed';
+
+  @override
   String get avatarSet => 'Choose a photo';
 
   @override

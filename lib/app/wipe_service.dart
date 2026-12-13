@@ -67,6 +67,7 @@ import '../features/cube_id/data/cube_id_controller.dart';
 import '../features/cube_id/data/known_names_controller.dart';
 import '../features/chats/data/message_requests_controller.dart';
 import '../core/crypto/identity_service.dart';
+import '../core/notifications/notification_service.dart';
 import '../core/crypto/prekey_service.dart';
 import '../core/storage/hive_cipher.dart';
 import '../core/storage/hive_init.dart';
@@ -104,6 +105,9 @@ Future<void> emergencyWipe(WidgetRef ref, {bool releaseName = true}) async {
   // asked. Cheap to drop and wrong to keep: a wipe must not leave anything
   // still saying yes about a photo it just deleted.
   MediaPaths.forgetAll();
+  // The banners in the shade quote the messages this is about to erase, and a
+  // fresh install has none.
+  await NotificationService.instance.clearAll();
   // 1. In-memory state first so nothing tries to re-persist mid-wipe.
   await ref.read(messagesControllerProvider.notifier).clearAll();
   await ref.read(knownPeersControllerProvider.notifier).clear();

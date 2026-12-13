@@ -1630,6 +1630,34 @@ class AppLocalizationsHi extends AppLocalizations {
   String get appLockOff => 'ऐप लॉक बंद है';
 
   @override
+  String get appLockDuressTitle => 'दबाव कोड';
+
+  @override
+  String get appLockDuressOn => 'चालू';
+
+  @override
+  String get appLockDuressOff => 'बंद';
+
+  @override
+  String get appLockDuressSetTitle => 'दबाव कोड सेट करें';
+
+  @override
+  String get appLockDuressSetHint =>
+      'लॉक स्क्रीन पर अपने कोड की जगह इसे डालने पर इस फ़ोन का सब कुछ चुपचाप मिट जाता है और ऐप ऐसे खुलता है जैसे अभी इंस्टॉल हुआ हो। यह आपके कोड से अलग होना चाहिए।';
+
+  @override
+  String get appLockDuressOffTitle => 'दबाव कोड हटाएँ';
+
+  @override
+  String get appLockDuressSame => 'यह आपका अनलॉक कोड है — कोई दूसरा चुनें';
+
+  @override
+  String get appLockDuressSaved => 'दबाव कोड सेट हो गया';
+
+  @override
+  String get appLockDuressRemoved => 'दबाव कोड हटा दिया गया';
+
+  @override
   String get avatarSet => 'फ़ोटो चुनें';
 
   @override

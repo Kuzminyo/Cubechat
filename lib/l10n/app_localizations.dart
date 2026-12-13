@@ -2964,6 +2964,60 @@ abstract class AppLocalizations {
   /// **'App lock is off'**
   String get appLockOff;
 
+  /// No description provided for @appLockDuressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Duress code'**
+  String get appLockDuressTitle;
+
+  /// No description provided for @appLockDuressOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get appLockDuressOn;
+
+  /// No description provided for @appLockDuressOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get appLockDuressOff;
+
+  /// No description provided for @appLockDuressSetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a duress code'**
+  String get appLockDuressSetTitle;
+
+  /// No description provided for @appLockDuressSetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type it on the lock screen instead of your code and everything on this phone is silently erased; the app opens as if just installed. It must differ from your code.'**
+  String get appLockDuressSetHint;
+
+  /// No description provided for @appLockDuressOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the duress code'**
+  String get appLockDuressOffTitle;
+
+  /// No description provided for @appLockDuressSame.
+  ///
+  /// In en, this message translates to:
+  /// **'That is your unlock code — choose another'**
+  String get appLockDuressSame;
+
+  /// No description provided for @appLockDuressSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Duress code set'**
+  String get appLockDuressSaved;
+
+  /// No description provided for @appLockDuressRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Duress code removed'**
+  String get appLockDuressRemoved;
+
   /// No description provided for @avatarSet.
   ///
   /// In en, this message translates to:

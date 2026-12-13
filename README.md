@@ -127,6 +127,10 @@ for the crypto.
   muted peers arrive silently
 - **Emergency wipe**: triple-tap the CubeChat title on the Chats tab (or type
   `/wipe yes`) to erase every key, peer, and message
+- **Duress code**: with the app lock on, a second code can be set; typed at
+  the lock screen instead of the real one, it runs the same wipe behind a
+  lock screen that looks like a code being checked, and the app opens as a
+  fresh install
 - **Notification preview**: name and text, name only, or nothing — a banner is
   drawn on the lock screen and read by apps with notification access, which the
   app lock does not cover
