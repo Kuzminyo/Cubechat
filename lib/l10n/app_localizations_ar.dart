@@ -3928,7 +3928,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'يشير @اسمك إلى بطاقة جهة اتصالك. لا يحتفظ الخادم إلا بالاسم وبطاقتك العامة — ولا يحتفظ برسائلك أبدًا.';
 
   @override
-  String get cubeIdFieldHint => 'a–z و0–9 و_ و.، من 3 إلى 20 حرفًا';
+  String get cubeIdFieldHint => 'a–z و0–9 و_، من 3 إلى 20 حرفًا';
 
   @override
   String get cubeIdAvailable => 'متاح';
@@ -3940,8 +3940,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cubeIdReserved => 'غير مسموح';
 
   @override
-  String get cubeIdInvalid =>
-      'فقط a–z و0–9 و_ و. (ليس في البداية أو النهاية)، من 3 إلى 20 حرفًا';
+  String get cubeIdInvalid => 'فقط a–z و0–9 و_، من 3 إلى 20 حرفًا';
 
   @override
   String get cubeIdClaim => 'حجز هذا الاسم';

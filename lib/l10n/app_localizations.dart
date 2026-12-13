@@ -6675,7 +6675,7 @@ abstract class AppLocalizations {
   /// No description provided for @cubeIdFieldHint.
   ///
   /// In en, this message translates to:
-  /// **'a–z, 0–9, _ and ., 3–20 characters'**
+  /// **'a–z, 0–9 and _, 3–20 characters'**
   String get cubeIdFieldHint;
 
   /// No description provided for @cubeIdAvailable.
@@ -6699,7 +6699,7 @@ abstract class AppLocalizations {
   /// No description provided for @cubeIdInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Only a–z, 0–9, _ and . (not at either end), 3–20 characters'**
+  /// **'Only a–z, 0–9 and _, 3–20 characters'**
   String get cubeIdInvalid;
 
   /// No description provided for @cubeIdClaim.

@@ -85,13 +85,7 @@ void main() {
     await tester.pumpWidget(app(fake, calls));
     await tester.enterText(find.byType(TextField), 'ab');
     await tester.pump(const Duration(milliseconds: 500));
-    const invalid =
-        'Only a–z, 0–9, _ and . (not at either end), 3–20 characters';
-    expect(find.text(invalid), findsOneWidget);
-    expect(calls, isEmpty);
-    await tester.enterText(find.byType(TextField), 'dima.');
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text(invalid), findsOneWidget, reason: 'a dot at the end');
+    expect(find.text('Only a–z, 0–9 and _, 3–20 characters'), findsOneWidget);
     expect(calls, isEmpty);
 
     await tester.enterText(find.byType(TextField), 'dim');

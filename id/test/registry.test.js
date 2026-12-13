@@ -55,26 +55,6 @@ test('names are unique, one per key, and rules apply', () => {
   assert.equal(r.apply(claim(B, 'x')).body.error, 'invalid');
 });
 
-test('a dot does not make a new name: lookalikes are taken, the owner may add one', () => {
-  const { r, advance } = reg();
-  assert.equal(r.apply(claim(A, 'kuzminyo')).status, 200);
-  assert.equal(r.apply(claim(B, 'kuz.minyo')).body.error, 'taken');
-  assert.equal(r.availability('k.uzminy.o').reason, 'taken');
-  // The owner moves to the dotted spelling; the plain one is held for them.
-  const card = b64u(cardFor(nostrPub(A)));
-  const rename = signedOp({ op: 'rename', name: 'kuz.minyo', card }, { key: A, createdAt: T0 + 1 });
-  assert.equal(r.apply(rename).status, 200);
-  assert.equal(r.lookup('kuz.minyo').name, 'kuz.minyo');
-  assert.equal(r.lookup('kuzminyo').name, 'kuzminyo', 'held, still finds the owner');
-  assert.equal(r.apply(claim(B, 'kuzminyo', { createdAt: T0 + 2 })).body.error, 'taken');
-  // A lookup is exact: the dots are part of the name people type.
-  assert.equal(r.lookup('kuzmi.nyo'), null);
-  // Revoking one spelling blocks every spelling.
-  advance(DAY);
-  assert.equal(r.revoke({ name: 'kuz.minyo', reason: 'test' }), 1);
-  assert.equal(r.availability('kuzmin.yo').reason, 'reserved');
-});
-
 test('rename holds the old name for 30 days for the owner only', () => {
   const { r, advance } = reg();
   r.apply(claim(A, 'dima'));

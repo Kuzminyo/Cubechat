@@ -3834,7 +3834,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'आपका @नाम आपके संपर्क कार्ड की ओर इशारा करता है। सर्वर सिर्फ़ नाम और आपका पब्लिक कार्ड रखता है — आपके मैसेज कभी नहीं।';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9, _ और ., 3–20 अक्षर';
+  String get cubeIdFieldHint => 'a–z, 0–9 और _, 3–20 अक्षर';
 
   @override
   String get cubeIdAvailable => 'उपलब्ध';
@@ -3846,8 +3846,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get cubeIdReserved => 'अनुमति नहीं';
 
   @override
-  String get cubeIdInvalid =>
-      'सिर्फ़ a–z, 0–9, _ और . (शुरू या अंत में नहीं), 3–20 अक्षर';
+  String get cubeIdInvalid => 'सिर्फ़ a–z, 0–9 और _, 3–20 अक्षर';
 
   @override
   String get cubeIdClaim => 'यह नाम लें';

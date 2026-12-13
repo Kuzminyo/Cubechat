@@ -7,16 +7,7 @@ const String cubeIdHost = 'id.cubechat.tech';
 
 enum CubeNameProblem { invalid, reserved }
 
-/// Latin letters, digits, "_" and ".", 3–20 in all. A dot only between two
-/// other characters — never first, last or doubled — so "dima.k" is a name
-/// and ".dima", "dima." and "di..ma" are not.
-final RegExp _format = RegExp(r'^(?=.{3,20}$)[a-z0-9_]+(\.[a-z0-9_]+)*$');
-
-/// [name] without its dots. Dots do not make a new name: "kuz.minyo" is
-/// taken while "kuzminyo" is (the server compares these), and the reserved
-/// and obscene lists below are matched against this, so "cube.chat" is as
-/// reserved as "cubechat".
-String bareCubeName(String name) => name.replaceAll('.', '');
+final RegExp _format = RegExp(r'^[a-z0-9_]{3,20}$');
 
 /// Names that would let somebody pose as the project or as staff.
 const Set<String> _reserved = {
@@ -99,7 +90,7 @@ const List<String> _innocent = [
 
 /// Whether text typed into the add-contact field is an @name rather than a
 /// pasted card. A card is hundreds of characters with a scheme; a name is at
-/// most twenty of `[a-z0-9_.]` — the two cannot be confused. A reserved name
+/// most twenty of `[a-z0-9_]` — the two cannot be confused. A reserved name
 /// still counts: the lookup simply finds nobody.
 bool looksLikeCubeName(String raw) =>
     cubeNameProblem(normalizeCubeName(raw)) != CubeNameProblem.invalid;
@@ -112,10 +103,9 @@ String normalizeCubeName(String raw) {
 
 CubeNameProblem? cubeNameProblem(String name) {
   if (!_format.hasMatch(name)) return CubeNameProblem.invalid;
-  final bare = bareCubeName(name);
-  if (_reserved.contains(bare)) return CubeNameProblem.reserved;
-  if (_reservedParts.any(bare.contains)) return CubeNameProblem.reserved;
-  var scrubbed = bare;
+  if (_reserved.contains(name)) return CubeNameProblem.reserved;
+  if (_reservedParts.any(name.contains)) return CubeNameProblem.reserved;
+  var scrubbed = name;
   for (final word in _innocent) {
     scrubbed = scrubbed.split(word).join('_');
   }

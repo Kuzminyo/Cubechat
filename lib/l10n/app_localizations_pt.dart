@@ -3872,7 +3872,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Seu @nome aponta para o seu cartão de contato. O servidor guarda só o nome e o seu cartão público — nunca as suas mensagens.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9, _ e ., de 3 a 20 caracteres';
+  String get cubeIdFieldHint => 'a–z, 0–9 e _, de 3 a 20 caracteres';
 
   @override
   String get cubeIdAvailable => 'Disponível';
@@ -3884,8 +3884,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get cubeIdReserved => 'Não permitido';
 
   @override
-  String get cubeIdInvalid =>
-      'Só a–z, 0–9, _ e . (nem no início nem no fim), de 3 a 20 caracteres';
+  String get cubeIdInvalid => 'Só a–z, 0–9 e _, de 3 a 20 caracteres';
 
   @override
   String get cubeIdClaim => 'Usar este nome';

@@ -3852,7 +3852,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'Сіздің @атыңыз контакт картаңызға сілтейді. Сервер тек атты және ашық картаңызды сақтайды — хабарламаларыңызды ешқашан.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9, _ және ., 3–20 таңба';
+  String get cubeIdFieldHint => 'a–z, 0–9 және _, 3–20 таңба';
 
   @override
   String get cubeIdAvailable => 'Бос';
@@ -3864,8 +3864,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get cubeIdReserved => 'Рұқсат етілмейді';
 
   @override
-  String get cubeIdInvalid =>
-      'Тек a–z, 0–9, _ және . (басында не соңында емес), 3–20 таңба';
+  String get cubeIdInvalid => 'Тек a–z, 0–9 және _, 3–20 таңба';
 
   @override
   String get cubeIdClaim => 'Бұл атты алу';

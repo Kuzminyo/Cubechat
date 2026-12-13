@@ -3738,7 +3738,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '내 @이름은 내 연락처 카드로 연결됩니다. 서버는 이름과 공개 카드만 보관하며, 메시지는 절대 보관하지 않습니다.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9, _, . 사용, 3–20자';
+  String get cubeIdFieldHint => 'a–z, 0–9, _ 사용, 3–20자';
 
   @override
   String get cubeIdAvailable => '사용 가능';
@@ -3750,7 +3750,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cubeIdReserved => '사용 불가';
 
   @override
-  String get cubeIdInvalid => 'a–z, 0–9, _, .만 사용(.은 맨 앞·뒤 불가), 3–20자';
+  String get cubeIdInvalid => 'a–z, 0–9, _만 사용, 3–20자';
 
   @override
   String get cubeIdClaim => '이 이름 사용';

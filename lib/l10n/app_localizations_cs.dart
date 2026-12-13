@@ -3861,7 +3861,7 @@ class AppLocalizationsCs extends AppLocalizations {
       'Vaše @jméno odkazuje na vaši kontaktní kartu. Server uchovává jen jméno a vaši veřejnou kartu — nikdy vaše zprávy.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9, _ a ., 3–20 znaků';
+  String get cubeIdFieldHint => 'a–z, 0–9 a _, 3–20 znaků';
 
   @override
   String get cubeIdAvailable => 'Volné';
@@ -3873,7 +3873,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get cubeIdReserved => 'Nepovolené';
 
   @override
-  String get cubeIdInvalid => 'Jen a–z, 0–9, _ a . (ne na krajích), 3–20 znaků';
+  String get cubeIdInvalid => 'Jen a–z, 0–9 a _, 3–20 znaků';
 
   @override
   String get cubeIdClaim => 'Zabrat jméno';
