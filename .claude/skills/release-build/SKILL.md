@@ -52,7 +52,10 @@ because going through `flutter build` would rewrite it broken again.
 A path made of forward slashes has nothing to double-escape. Verified rather
 than assumed on 2026-08-31: `pub get` and `flutter build apk` each rewrote the
 file with plain `/Users/...` paths, zero occurrences of `\\\\`, and the build
-ran through to a signed 33.4 MB arm64 APK in 895 s. So `build_apk.sh` drops the
+ran through to a signed 33.4 MB arm64 APK. **A build takes a couple of
+minutes on the current Mac** — build 1225, universal, 1 min 41 s end to end
+(2026-12-13); the 895 s once recorded here was the old laptop. So
+`build_apk.sh` drops the
 repair, the plugin-directory check and the `local.properties` pinning — that
 last one because `flutter build` calls `updateLocalProperties()` itself and
 writes `flutter.versionName` / `versionCode` straight from pubspec, leaving

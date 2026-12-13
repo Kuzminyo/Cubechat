@@ -15,8 +15,10 @@
 # Measured rather than assumed, 2026-08-31 on macOS 26.6.2 / arm64:
 # `flutter pub get` and then `flutter build apk` each rewrote the file with
 # plain /Users/... paths and zero occurrences of `\\\\`, and the build ran
-# through to a signed 33.4 MB arm64 APK in 895 s with the stamp verified
-# inside libapp.so. So three of that script's steps are gone here:
+# through to a signed 33.4 MB arm64 APK with the stamp verified inside
+# libapp.so. (That one took 895 s on the old laptop; on the current Mac a
+# universal release APK, build 1225, took 1 min 41 s end to end, warm.) So
+# three of that script's steps are gone here:
 #
 #   - repairing the plugin list: nothing to repair
 #   - checking every plugin's android/ directory: that check existed to tell
@@ -90,7 +92,9 @@ fi
 #
 #   flutter config --jdk-dir="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
 #
-# Checked before the build rather than after, because the build is 15 minutes.
+# Checked before the build rather than after: a wrong JDK fails deep inside
+# Gradle with a message that names nothing pointing at the JDK, after a couple
+# of minutes of building (1 min 41 s for build 1225 on this Mac).
 settings="${XDG_CONFIG_HOME:-$HOME/.config}/flutter/settings"
 jdk_dir=""
 if [ -f "$settings" ]; then
