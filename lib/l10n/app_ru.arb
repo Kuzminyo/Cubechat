@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "Сейчас на карте",
+  "homeWidgetFollow": "Показывать на виджете",
+  "homeWidgetFollowing": "Виджет следит за {name}",
+  "homeWidgetFollowingYou": "Виджет следит за вами",
+  "homeWidgetYou": "Вы",
+  "homeWidgetNoPosition": "Пока нет координат",
+  "homeWidgetRadioEmpty": "Пока нет раций и контактов",
   "mapFriendsIdle": "Местоположения сейчас нет",
   "mapInviteTitle": "Пригласить на карту",
   "mapInviteHint": "Выберите один или несколько чатов",

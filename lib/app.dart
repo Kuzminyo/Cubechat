@@ -29,6 +29,8 @@ import 'core/util/keyboard_on_return.dart';
 import 'core/util/resume_probe.dart';
 import 'features/profile/data/app_lock_controller.dart';
 import 'features/home_widget/data/home_widget_sync.dart';
+import 'features/home_widget/presentation/home_widget_map_shooter.dart';
+import 'features/map/data/map_focus_request.dart';
 import 'app/wipe_service.dart';
 import 'features/profile/data/dead_mans_switch_controller.dart';
 import 'features/profile/data/privacy_settings_controller.dart';
@@ -170,7 +172,7 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
   Future<void> _openCubechatLink(Uri uri) async {
     // A button on the home-screen widget: `cubechat://widget/<action>`.
     if (uri.scheme == 'cubechat' && uri.host == 'widget') {
-      _openFromWidget(uri.pathSegments.isEmpty ? '' : uri.pathSegments.first);
+      _openFromWidget(uri);
       return;
     }
     // A phone-to-phone transfer or a computer's sign-in code, opened from
@@ -514,22 +516,48 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
     unawaited(ref.read(pushEnabledProvider.notifier).reassert());
   }
 
-  /// Opens the chat for [chatId] — a pubkey-hex canonical id, or a `#channel`
-  /// name. Resolves the display name from the KnownPeers roster for the header.
-  /// Where each home-screen widget button goes. Anything unknown — a widget
-  /// from a later build, say — just opens the app where it was.
-  void _openFromWidget(String action) {
+  /// Where a tap on a home-screen widget goes: `cubechat://widget/map`,
+  /// with `?focus=<chat id>` for a friend the map widget follows, and
+  /// `cubechat://widget/radio`, with `?contact=` or `?group=<tag>` for a line
+  /// of the walkie-talkie widget's list — tuned in on arrival. Anything
+  /// unknown, a widget from a later build say, just opens the app where it
+  /// was.
+  void _openFromWidget(Uri uri) {
+    final action = uri.pathSegments.isEmpty ? '' : uri.pathSegments.first;
+    final query = uri.queryParameters;
     switch (action) {
       case 'radio':
-        unawaited(_router.push('/radio'));
-      case 'airdrop':
-        _openAirDrop();
-      case 'qr':
-        unawaited(_router.push('/qr/scan'));
+        final group = query['group'];
+        if (group != null && group.isNotEmpty) {
+          final room = ref
+              .read(radioControllerProvider)
+              .groups
+              .where((g) => g.tagHex == group)
+              .firstOrNull;
+          if (room != null) {
+            ref.read(radioControllerProvider.notifier).select(room);
+          }
+        }
+        final contact = query['contact'];
+        unawaited(
+          _router.push(
+            contact != null && contact.isNotEmpty
+                ? '/radio?contact=${Uri.encodeQueryComponent(contact)}'
+                : '/radio',
+          ),
+        );
       case 'map':
+        final focus = query['focus'];
+        if (focus != null && focus.isNotEmpty) {
+          ref.read(mapFocusRequestProvider.notifier).state =
+              MapFocusRequest(focus);
+        }
         _router.go('/map');
     }
   }
+
+  /// Opens the chat for [chatId] — a pubkey-hex canonical id, or a `#channel`
+  /// name. Resolves the display name from the KnownPeers roster for the header.
 
   void _openAirDrop() {
     ref.read(nearbyPageRequestProvider.notifier).state = kAirDropPage;
@@ -1052,6 +1080,13 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
                           // Every route's layout and paint, so the frame
                           // meter can say how much of a slow frame was
                           // widgets and how much was measuring text.
+                          // The map widget's camera, under everything and
+                          // only while it is taking a picture.
+                          const Positioned(
+                            left: 0,
+                            top: 0,
+                            child: HomeWidgetMapShooter(),
+                          ),
                           TimedSubtree(
                             'app',
                             child: child ?? const SizedBox.shrink(),

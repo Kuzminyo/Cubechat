@@ -208,6 +208,26 @@ class AppLocalizationsKk extends AppLocalizations {
   String get mapFriendsLive => 'Қазір картада';
 
   @override
+  String get homeWidgetFollow => 'Виджетте көрсету';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'Виджет енді $name соңынан ереді';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'Виджет енді сізді көрсетеді';
+
+  @override
+  String get homeWidgetYou => 'Сіз';
+
+  @override
+  String get homeWidgetNoPosition => 'Әзірге орын жоқ';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Әзірге рация не контакт жоқ';
+
+  @override
   String get mapFriendsIdle => 'Қазір орны белгісіз';
 
   @override

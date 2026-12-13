@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "Қазір картада",
+  "homeWidgetFollow": "Виджетте көрсету",
+  "homeWidgetFollowing": "Виджет енді {name} соңынан ереді",
+  "homeWidgetFollowingYou": "Виджет енді сізді көрсетеді",
+  "homeWidgetYou": "Сіз",
+  "homeWidgetNoPosition": "Әзірге орын жоқ",
+  "homeWidgetRadioEmpty": "Әзірге рация не контакт жоқ",
   "mapFriendsIdle": "Қазір орны белгісіз",
   "mapInviteTitle": "Картаға шақыру",
   "mapInviteHint": "Бір не бірнеше чатты таңдаңыз",

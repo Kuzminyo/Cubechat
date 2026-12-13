@@ -208,6 +208,26 @@ class AppLocalizationsHi extends AppLocalizations {
   String get mapFriendsLive => 'अभी मैप पर';
 
   @override
+  String get homeWidgetFollow => 'विजेट पर दिखाएँ';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'विजेट अब $name को दिखा रहा है';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'विजेट अब आपको दिखा रहा है';
+
+  @override
+  String get homeWidgetYou => 'आप';
+
+  @override
+  String get homeWidgetNoPosition => 'अभी कोई स्थान नहीं';
+
+  @override
+  String get homeWidgetRadioEmpty => 'अभी कोई रेडियो या संपर्क नहीं';
+
+  @override
   String get mapFriendsIdle => 'अभी कोई लोकेशन नहीं';
 
   @override

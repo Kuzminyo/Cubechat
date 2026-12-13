@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "En el mapa ahora",
+  "homeWidgetFollow": "Mostrar en el widget",
+  "homeWidgetFollowing": "El widget sigue ahora a {name}",
+  "homeWidgetFollowingYou": "El widget te sigue a ti",
+  "homeWidgetYou": "Tú",
+  "homeWidgetNoPosition": "Aún sin ubicación",
+  "homeWidgetRadioEmpty": "Aún no hay radios ni contactos",
   "mapFriendsIdle": "Sin ubicación ahora",
   "mapInviteTitle": "Invitar al mapa",
   "mapInviteHint": "Elige uno o varios chats",

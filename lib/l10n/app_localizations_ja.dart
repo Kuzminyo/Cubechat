@@ -200,6 +200,26 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapFriendsLive => '現在マップに表示中';
 
   @override
+  String get homeWidgetFollow => 'ウィジェットに表示';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'ウィジェットは$nameさんを表示中';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'ウィジェットはあなたを表示中';
+
+  @override
+  String get homeWidgetYou => 'あなた';
+
+  @override
+  String get homeWidgetNoPosition => 'まだ位置情報がありません';
+
+  @override
+  String get homeWidgetRadioEmpty => 'まだ無線や連絡先がありません';
+
+  @override
   String get mapFriendsIdle => '現在の位置情報なし';
 
   @override

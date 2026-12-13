@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The circle behind a row's letter or group mark in the walkie-talkie
+     widget: the app's green, dark enough for white on it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#FF1F6B47" />
+</shape>

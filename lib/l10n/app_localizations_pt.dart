@@ -210,6 +210,26 @@ class AppLocalizationsPt extends AppLocalizations {
   String get mapFriendsLive => 'No mapa agora';
 
   @override
+  String get homeWidgetFollow => 'Mostrar no widget';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'O widget agora segue $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'O widget agora segue você';
+
+  @override
+  String get homeWidgetYou => 'Você';
+
+  @override
+  String get homeWidgetNoPosition => 'Ainda sem localização';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Ainda não há rádios nem contatos';
+
+  @override
   String get mapFriendsIdle => 'Sem posição no momento';
 
   @override

@@ -14,26 +14,29 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.text.format.DateFormat
+import android.text.format.DateUtils
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.io.File
-import java.util.Date
 
 /**
- * The home-screen widget: the map picture the app last took, and four
- * buttons (docs/superpowers/specs/2026-12-13-home-widget-design.md).
+ * The map widget: the person it follows — you, or a friend chosen in the
+ * map's friends sheet — at the middle of a picture of the map, edge to edge
+ * (docs/superpowers/specs/2026-12-13-home-widget-design.md).
  *
- * Draws only from two files the app leaves in [dir] — `state.json` with the
- * labels and `map.png` — so it needs no Flutter and no running app. The time
- * on the picture is the file's own modification time, formatted with the
- * phone's 12/24-hour setting.
+ * Draws only from two files the app leaves in [dir] — `map.json` with the
+ * name, the time of the position and the line for no picture, and
+ * `map.png` — so it needs no Flutter and no running app.
  *
- * Every button is a `cubechat://widget/<action>` link to [MainActivity],
- * which `app_links` hands to `_openCubechatLink` in `app.dart`. The app lock
- * still stands in front of whatever opens.
+ * A tap is `cubechat://widget/map?focus=<chat id>`, which `app_links` hands
+ * to `_openCubechatLink` in `app.dart`: the map, on that person. The app lock
+ * still stands in front of it.
+ *
+ * The class keeps the name of the first widget, which had the map and four
+ * buttons: a widget already on somebody's home screen is this one now.
  */
 class CubechatHomeWidget : AppWidgetProvider() {
 
@@ -42,8 +45,7 @@ class CubechatHomeWidget : AppWidgetProvider() {
         manager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val views = build(context)
-        for (id in appWidgetIds) manager.updateAppWidget(id, views)
+        for (id in appWidgetIds) manager.updateAppWidget(id, build(context, manager, id))
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -52,7 +54,7 @@ class CubechatHomeWidget : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
-        manager.updateAppWidget(appWidgetId, build(context))
+        manager.updateAppWidget(appWidgetId, build(context, manager, appWidgetId))
     }
 
     companion object {
@@ -60,86 +62,108 @@ class CubechatHomeWidget : AppWidgetProvider() {
 
         fun dir(context: Context): File = File(context.filesDir, "home_widget")
 
-        fun stateFile(context: Context): File = File(dir(context), "state.json")
+        fun mapStateFile(context: Context): File = File(dir(context), "map.json")
 
         fun mapFile(context: Context): File = File(dir(context), "map.png")
 
-        /** Redraw every placed widget from the files as they are now. */
+        /** Redraw every placed map widget from the files as they are now. */
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(
                 ComponentName(context, CubechatHomeWidget::class.java),
             )
-            if (ids.isEmpty()) return
-            val views = build(context)
-            for (id in ids) manager.updateAppWidget(id, views)
+            for (id in ids) manager.updateAppWidget(id, build(context, manager, id))
         }
 
-        private fun build(context: Context): RemoteViews {
+        private fun build(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.home_widget)
-            val labels = readLabels(context)
-            labels["radio"]?.let { views.setTextViewText(R.id.home_widget_radio_label, it) }
-            labels["airdrop"]?.let { views.setTextViewText(R.id.home_widget_airdrop_label, it) }
-            labels["qr"]?.let { views.setTextViewText(R.id.home_widget_qr_label, it) }
-            labels["map"]?.let { views.setTextViewText(R.id.home_widget_map_label, it) }
+            val state = readState(context)
+            val name = state?.optString("name").orEmpty()
+            val focus = state?.optString("focus").orEmpty()
+            val empty = state?.optString("empty").orEmpty()
+            val at = state?.optLong("at") ?: 0L
 
             val file = mapFile(context)
-            val picture = if (file.exists()) loadRounded(file) else null
+            val picture = if (file.exists()) loadPicture(file, manager, id) else null
             if (picture != null) {
                 views.setImageViewBitmap(R.id.home_widget_map, picture)
-                views.setTextViewText(
-                    R.id.home_widget_map_time,
-                    DateFormat.getTimeFormat(context).format(Date(file.lastModified())),
-                )
-                views.setViewVisibility(R.id.home_widget_map_frame, View.VISIBLE)
-                views.setViewVisibility(R.id.home_widget_header, View.GONE)
+                views.setViewVisibility(R.id.home_widget_map, View.VISIBLE)
+                views.setViewVisibility(R.id.home_widget_empty, View.GONE)
             } else {
-                views.setViewVisibility(R.id.home_widget_map_frame, View.GONE)
-                views.setViewVisibility(R.id.home_widget_header, View.VISIBLE)
+                views.setViewVisibility(R.id.home_widget_map, View.GONE)
+                views.setViewVisibility(R.id.home_widget_empty, View.VISIBLE)
+                if (empty.isNotBlank()) {
+                    views.setTextViewText(R.id.home_widget_empty_text, empty)
+                }
             }
 
-            views.setOnClickPendingIntent(R.id.home_widget_radio, link(context, "radio", 1))
-            views.setOnClickPendingIntent(R.id.home_widget_airdrop, link(context, "airdrop", 2))
-            views.setOnClickPendingIntent(R.id.home_widget_qr, link(context, "qr", 3))
-            views.setOnClickPendingIntent(R.id.home_widget_map_button, link(context, "map", 4))
-            views.setOnClickPendingIntent(R.id.home_widget_map_frame, link(context, "map", 4))
-            views.setOnClickPendingIntent(R.id.home_widget_header, link(context, "open", 5))
+            val caption = caption(context, name, at)
+            if (caption.isNotEmpty()) {
+                views.setTextViewText(R.id.home_widget_caption, caption)
+                views.setViewVisibility(R.id.home_widget_caption, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.home_widget_caption, View.GONE)
+            }
+
+            val link = if (focus.isEmpty()) {
+                "cubechat://widget/map"
+            } else {
+                "cubechat://widget/map?focus=${Uri.encode(focus)}"
+            }
+            views.setOnClickPendingIntent(android.R.id.background, open(context, link, 1))
             return views
         }
 
-        private fun readLabels(context: Context): Map<String, String> {
-            val file = stateFile(context)
-            if (!file.exists()) return emptyMap()
+        /**
+         * "Anna · 14:32" — with the date as well once it is not today, since
+         * a position from yesterday read as a time alone would look current.
+         */
+        private fun caption(context: Context, name: String, at: Long): String {
+            if (at <= 0L) return name
+            var flags = DateUtils.FORMAT_SHOW_TIME
+            if (!DateUtils.isToday(at)) {
+                flags = flags or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+            }
+            val time = DateUtils.formatDateTime(context, at, flags)
+            return if (name.isBlank()) time else "$name · $time"
+        }
+
+        private fun readState(context: Context): JSONObject? {
+            val file = mapStateFile(context)
+            if (!file.exists()) return null
             return try {
-                val json = JSONObject(file.readText())
-                listOf("radio", "airdrop", "qr", "map")
-                    .mapNotNull { key -> json.optString(key).takeIf { it.isNotBlank() }?.let { key to it } }
-                    .toMap()
+                JSONObject(file.readText())
             } catch (e: Exception) {
                 android.util.Log.w(TAG, "state unreadable", e)
-                emptyMap()
+                null
             }
         }
 
         /**
-         * The picture with its corners rounded into it.
+         * The picture, with its corners rounded into it before Android 12.
          *
-         * RemoteViews cannot clip an ImageView before Android 12, so the
-         * rounding is in the pixels. The radius is a share of the width
-         * because the picture is scaled to the widget, whatever its size.
+         * From 12 on the root view clips it to the launcher's own radius
+         * (clipToOutline on @android:id/background). Before, RemoteViews
+         * cannot clip an ImageView, so the rounding is in the pixels: the
+         * card's 22dp, as a share of the widget's width in dp, applied to
+         * the bitmap's width.
          */
-        private fun loadRounded(file: File): Bitmap? {
+        private fun loadPicture(file: File, manager: AppWidgetManager, id: Int): Bitmap? {
             val source = try {
                 BitmapFactory.decodeFile(file.path)
             } catch (e: Exception) {
                 android.util.Log.w(TAG, "map unreadable", e)
                 null
             } ?: return null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return source
+            val widthDp = manager.getAppWidgetOptions(id)
+                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                .takeIf { it > 0 } ?: 150
             val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
             }
-            val radius = source.width * 0.045f
+            val radius = source.width * 22f / widthDp
             Canvas(out).drawRoundRect(
                 RectF(0f, 0f, source.width.toFloat(), source.height.toFloat()),
                 radius,
@@ -150,18 +174,17 @@ class CubechatHomeWidget : AppWidgetProvider() {
             return out
         }
 
-        private fun link(context: Context, action: String, code: Int): PendingIntent {
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("cubechat://widget/$action"),
-                context,
-                MainActivity::class.java,
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        /**
+         * A `cubechat://widget/...` link to [MainActivity]. Each widget passes
+         * its own [code]: PendingIntents that differ only in their data are
+         * still matched as one by some launchers, and a tap would then open
+         * whichever link was set last.
+         */
+        fun open(context: Context, link: String, code: Int): PendingIntent {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             return PendingIntent.getActivity(
                 context,
-                // One request code per button: PendingIntents that differ only
-                // in their data are still matched as one by some launchers, and
-                // every button would then open the last link set.
                 7100 + code,
                 intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

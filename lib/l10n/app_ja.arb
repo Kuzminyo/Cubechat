@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "現在マップに表示中",
+  "homeWidgetFollow": "ウィジェットに表示",
+  "homeWidgetFollowing": "ウィジェットは{name}さんを表示中",
+  "homeWidgetFollowingYou": "ウィジェットはあなたを表示中",
+  "homeWidgetYou": "あなた",
+  "homeWidgetNoPosition": "まだ位置情報がありません",
+  "homeWidgetRadioEmpty": "まだ無線や連絡先がありません",
   "mapFriendsIdle": "現在の位置情報なし",
   "mapInviteTitle": "マップに招待",
   "mapInviteHint": "チャットを1つ以上選択してください",

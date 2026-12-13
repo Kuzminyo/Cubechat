@@ -209,6 +209,26 @@ class AppLocalizationsTr extends AppLocalizations {
   String get mapFriendsLive => 'Şu an haritada';
 
   @override
+  String get homeWidgetFollow => 'Widget\'ta göster';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'Widget artık $name kişisini izliyor';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'Widget artık seni izliyor';
+
+  @override
+  String get homeWidgetYou => 'Sen';
+
+  @override
+  String get homeWidgetNoPosition => 'Henüz konum yok';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Henüz telsiz veya kişi yok';
+
+  @override
   String get mapFriendsIdle => 'Şu an konum yok';
 
   @override

@@ -3,27 +3,53 @@ import 'dart:ui' as ui;
 
 import 'package:cubechat/features/home_widget/data/home_widget_bridge.dart';
 import 'package:cubechat/features/home_widget/data/home_widget_sync.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Records what would have reached the platform.
 class _Bridge extends HomeWidgetBridge {
-  final states = <HomeWidgetState>[];
-  final maps = <Uint8List?>[];
+  final maps = <(HomeWidgetMapState, Uint8List?)>[];
+  final captions = <HomeWidgetMapState>[];
+  final radios = <HomeWidgetRadioState>[];
   int clears = 0;
 
   @override
-  Future<void> setState(HomeWidgetState state) async => states.add(state);
+  Future<void> setMap(HomeWidgetMapState state, Uint8List? png) async =>
+      maps.add((state, png));
 
   @override
-  Future<void> setMap(Uint8List? png) async => maps.add(png);
+  Future<void> setMapCaption(HomeWidgetMapState state) async =>
+      captions.add(state);
+
+  @override
+  Future<void> setRadio(HomeWidgetRadioState state) async => radios.add(state);
 
   @override
   Future<void> clear() async => clears++;
 }
 
 final _png = Uint8List.fromList([1, 2, 3]);
-final _cropped = Uint8List.fromList([9, 9]);
+final _picture = Uint8List.fromList([9, 9]);
+
+HomeWidgetSpot _spot({
+  String focus = '',
+  String name = 'Anna',
+  double lat = 48.5,
+  double lng = 35.9,
+  DateTime? at,
+}) =>
+    HomeWidgetSpot(
+      focus: focus,
+      name: name,
+      latitude: lat,
+      longitude: lng,
+      at: at ?? DateTime(2026, 12, 13, 14, 32),
+    );
+
+/// About 111 metres of latitude per 0.001°.
+const _farther = 0.001;
+const _nearer = 0.0001;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +62,7 @@ void main() {
         bridge: bridge,
         clock: () => now,
         online: () async => online,
-        crop: (_) async => _cropped,
+        compose: (_, __) async => _picture,
       );
 
   setUp(() {
@@ -45,97 +71,177 @@ void main() {
     online = true;
   });
 
-  test('the labels are written in the app language', () async {
-    build().setLocale(const Locale('uk'));
-    await pumpEventQueue();
+  test('a position asks for a picture, and the picture reaches the widget',
+      () async {
+    final sync = build()..setSpot('friend', _spot(focus: 'friend'));
+    final shot = sync.shot.value;
+    expect(shot, isNotNull);
+    expect(shot!.spot.focus, 'friend');
 
-    expect(bridge.states.last.radio, 'Рація');
-    expect(bridge.states.last.map, 'Мапа');
-    expect(bridge.states.last.qr, 'QR');
+    await sync.offerShot(shot, _png);
+    expect(sync.shot.value, isNull);
+    final (state, png) = bridge.maps.last;
+    expect(png, _picture);
+    expect(state.name, 'Anna');
+    expect(state.focus, 'friend');
+    expect(state.at, DateTime(2026, 12, 13, 14, 32));
   });
 
-  test('a picture goes through, cropped, and the next waits its turn',
+  test('a small move or a newer time rewrites only the caption', () async {
+    final sync = build()..setSpot(null, _spot());
+    await sync.offerShot(sync.shot.value!, _png);
+    final pictures = bridge.maps.length;
+
+    sync.setSpot(
+      null,
+      _spot(lat: 48.5 + _nearer, at: DateTime(2026, 12, 13, 14, 40)),
+    );
+    await pumpEventQueue();
+    expect(sync.shot.value, isNull);
+    expect(bridge.maps, hasLength(pictures));
+    expect(bridge.captions.last.at, DateTime(2026, 12, 13, 14, 40));
+  });
+
+  test('a real move waits its two minutes, then is photographed', () {
+    fakeAsync((async) {
+      final sync = build()..setSpot(null, _spot());
+      sync.offerShot(sync.shot.value!, _png);
+      async.flushMicrotasks();
+
+      now = now.add(const Duration(seconds: 30));
+      sync.setSpot(null, _spot(lat: 48.5 + _farther));
+      expect(sync.shot.value, isNull);
+
+      now = now.add(HomeWidgetSync.snapshotEvery);
+      async.elapse(HomeWidgetSync.snapshotEvery);
+      expect(sync.shot.value, isNotNull);
+      expect(sync.shot.value!.spot.latitude, 48.5 + _farther);
+    });
+  });
+
+  test('following somebody else takes the old picture away at once',
       () async {
-    final sync = build();
-    expect(sync.wantsMapSnapshot, isTrue);
-    await sync.offerMapSnapshot(_png);
-    expect(bridge.maps, [_cropped]);
+    final sync = build()..setSpot(null, _spot(name: 'You'));
+    await sync.offerShot(sync.shot.value!, _png);
 
-    // A minute later the map is not photographed again.
-    now = now.add(const Duration(minutes: 1));
-    expect(sync.wantsMapSnapshot, isFalse);
-    await sync.offerMapSnapshot(_png);
-    expect(bridge.maps, hasLength(1));
+    sync.setSpot('bob', _spot(focus: 'bob', name: 'Bob'));
+    await pumpEventQueue();
+    final (state, png) = bridge.maps.last;
+    expect(png, isNull);
+    // And a picture of Bob is asked for straight away, not in two minutes.
+    expect(sync.shot.value?.spot.focus, 'bob');
+    expect(state.focus, 'bob');
+  });
 
-    now = now.add(HomeWidgetSync.snapshotEvery);
-    expect(sync.wantsMapSnapshot, isTrue);
+  test('a friend with no position: no picture, the "no position" line',
+      () async {
+    final sync = build()..setLocale(const Locale('ru'));
+    sync.setSpot('bob', null);
+    await pumpEventQueue();
+    expect(sync.shot.value, isNull);
+    final (state, png) = bridge.maps.last;
+    expect(png, isNull);
+    expect(state.empty, 'Пока нет координат');
   });
 
   test('without a network the last good picture is kept', () async {
+    final sync = build()..setSpot(null, _spot());
     online = false;
-    final sync = build();
-    await sync.offerMapSnapshot(_png);
-    expect(bridge.maps, isEmpty);
+    await sync.offerShot(sync.shot.value!, _png);
+    expect(bridge.maps.where((m) => m.$2 != null), isEmpty);
   });
 
   test('with the app lock on there is no picture at all', () async {
-    final sync = build();
-    await sync.offerMapSnapshot(_png);
-    expect(bridge.maps.last, isNotNull);
+    final sync = build()..setSpot(null, _spot());
+    await sync.offerShot(sync.shot.value!, _png);
+    expect(bridge.maps.last.$2, isNotNull);
 
     sync.setLocked(true);
     await pumpEventQueue();
-    // Taken away at once — and also when this run never took one, since the
-    // picture on disk may be from before a restart.
-    expect(bridge.maps.last, isNull);
-    expect(sync.wantsMapSnapshot, isFalse);
+    final (state, png) = bridge.maps.last;
+    expect(png, isNull);
+    // Not even whose picture it would be.
+    expect(state.name, isEmpty);
+    expect(sync.shot.value, isNull);
 
-    now = now.add(const Duration(hours: 1));
-    await sync.offerMapSnapshot(_png);
-    expect(bridge.maps.last, isNull);
+    sync.setSpot(null, _spot(lat: 49));
+    expect(sync.shot.value, isNull);
+
+    // Off again: a picture is asked for.
+    sync.setLocked(false);
+    expect(sync.shot.value, isNotNull);
   });
 
-  test('a lock that comes on during the crop still wins', () async {
+  test('a lock that comes on while the picture is drawn still wins',
+      () async {
     late HomeWidgetSync sync;
     sync = HomeWidgetSync(
       bridge: bridge,
       clock: () => now,
       online: () async => true,
-      crop: (_) async {
+      compose: (_, __) async {
         sync.setLocked(true);
-        return _cropped;
+        return _picture;
       },
-    );
-    await sync.offerMapSnapshot(_png);
-    expect(bridge.maps.where((m) => m != null), isEmpty);
+    )..setSpot(null, _spot());
+    await sync.offerShot(sync.shot.value!, _png);
+    expect(bridge.maps.where((m) => m.$2 != null), isEmpty);
   });
 
-  test('a wipe clears the widget and writes the labels back', () async {
-    final sync = build()..setLocale(const Locale('ru'));
-    await sync.offerMapSnapshot(_png);
+  test('a failed shot is tried again later', () {
+    fakeAsync((async) {
+      final sync = build()..setSpot(null, _spot());
+      sync.shotFailed(sync.shot.value!);
+      expect(sync.shot.value, isNull);
+      now = now.add(HomeWidgetSync.snapshotEvery);
+      async.elapse(HomeWidgetSync.snapshotEvery);
+      expect(sync.shot.value, isNotNull);
+    });
+  });
+
+  test('the walkie-talkie list goes out with its words in the app language',
+      () async {
+    final sync = build()..setLocale(const Locale('uk'));
+    sync.setRadio(const [
+      HomeWidgetRadioItem.group(id: 'ab12', name: '#patrol'),
+      HomeWidgetRadioItem.contact(id: 'c1', name: 'Anna'),
+    ]);
+    await pumpEventQueue();
+    final state = bridge.radios.last;
+    expect(state.title, 'Рація');
+    expect(state.items.map((i) => i.kind), ['group', 'contact']);
+    expect(state.toJson()['items'], [
+      {'kind': 'group', 'id': 'ab12', 'name': '#patrol'},
+      {'kind': 'contact', 'id': 'c1', 'name': 'Anna'},
+    ]);
+  });
+
+  test('a wipe clears both widgets and forgets everything', () async {
+    final sync = build()
+      ..setLocale(const Locale('ru'))
+      ..setRadio(const [HomeWidgetRadioItem.contact(id: 'c1', name: 'Anna')])
+      ..setSpot(null, _spot());
+    await sync.offerShot(sync.shot.value!, _png);
     await sync.wiped();
 
     expect(bridge.clears, 1);
-    expect(bridge.states.last.radio, 'Рация');
-    // And the map may be photographed again straight away.
-    expect(sync.wantsMapSnapshot, isTrue);
+    expect(sync.shot.value, isNull);
+    expect(bridge.radios.last.items, isEmpty);
+    expect(bridge.radios.last.title, 'Рация');
   });
 
-  test('the crop is the middle of the picture at 2:1', () async {
-    // A tall, phone-shaped snapshot: red above, green in the middle band,
-    // blue below. The crop must be all green.
+  test('the picture is the middle, square, with the pin in the centre',
+      () async {
+    // A tall, phone-shaped snapshot: red above, blue in the middle band,
+    // red below. The corners of the result must be blue, the centre the pin.
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.drawRect(
-      const Rect.fromLTWH(0, 0, 100, 100),
+      const Rect.fromLTWH(0, 0, 100, 200),
       ui.Paint()..color = const Color(0xFFFF0000),
     );
     canvas.drawRect(
-      const Rect.fromLTWH(0, 70, 100, 60),
-      ui.Paint()..color = const Color(0xFF00FF00),
-    );
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 130, 100, 70),
+      const Rect.fromLTWH(0, 50, 100, 100),
       ui.Paint()..color = const Color(0xFF0000FF),
     );
     final image = await recorder.endRecording().toImage(100, 200);
@@ -143,21 +249,25 @@ void main() {
         .buffer
         .asUint8List();
 
-    final out = await HomeWidgetSync.cropForWidget(png);
+    final out = await HomeWidgetSync.composeForWidget(png, _spot());
     expect(out, isNotNull);
     final decoded =
         (await (await ui.instantiateImageCodec(out!)).getNextFrame()).image;
-    expect(decoded.width, HomeWidgetSync.width);
-    expect(decoded.height, HomeWidgetSync.height);
+    expect(decoded.width, HomeWidgetSync.size);
+    expect(decoded.height, HomeWidgetSync.size);
     final pixels =
         (await decoded.toByteData(format: ui.ImageByteFormat.rawRgba))!;
-    for (final y in [2, HomeWidgetSync.height ~/ 2, HomeWidgetSync.height - 3]) {
-      final i = (y * HomeWidgetSync.width + HomeWidgetSync.width ~/ 2) * 4;
-      expect(
-        [pixels.getUint8(i), pixels.getUint8(i + 1), pixels.getUint8(i + 2)],
-        [0, 255, 0],
-        reason: 'row $y',
-      );
+    List<int> at(int x, int y) {
+      final i = (y * HomeWidgetSync.size + x) * 4;
+      return [pixels.getUint8(i), pixels.getUint8(i + 1), pixels.getUint8(i + 2)];
     }
+
+    const edge = HomeWidgetSync.size - 3;
+    for (final corner in [(2, 2), (edge, 2), (2, edge), (edge, edge)]) {
+      expect(at(corner.$1, corner.$2), [0, 0, 255], reason: '$corner');
+    }
+    // The ring around the pin is the app's green, not the map.
+    final ring = at(HomeWidgetSync.size ~/ 2, HomeWidgetSync.size ~/ 2 - 49);
+    expect(ring, [0x6E, 0xE7, 0xA8]);
   });
 }

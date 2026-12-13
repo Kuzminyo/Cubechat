@@ -70,6 +70,17 @@
     }
   },
   "mapFriendsLive": "On the map now",
+  "homeWidgetFollow": "Show on the widget",
+  "homeWidgetFollowing": "The widget now follows {name}",
+  "@homeWidgetFollowing": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "homeWidgetFollowingYou": "The widget now follows you",
+  "homeWidgetYou": "You",
+  "homeWidgetNoPosition": "No position yet",
+  "homeWidgetRadioEmpty": "No radios or contacts yet",
   "mapFriendsIdle": "No position right now",
   "mapInviteTitle": "Invite to the map",
   "mapInviteHint": "Choose one or more chats",

@@ -1,42 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        The home-screen widget (CubechatHomeWidget).
+        The two home-screen widgets (CubechatHomeWidget, CubechatRadioWidget).
 
-        The labels below are only what shows before the app has run once: the
+        The texts below are only what shows before the app has run once: the
         app writes its own, in its own language, every time it starts and
         whenever the language changes (home_widget_sync.dart). So these are
-        not translated, on purpose — 19 copies of four words would be a
-        second place to keep in step with the ARBs.
+        not translated, on purpose — 19 copies would be a second place to keep
+        in step with the ARBs.
     -->
-    <string name="home_widget_description">Map and quick actions</string>
-    <string name="home_widget_radio">Radio</string>
-    <string name="home_widget_airdrop">AirDrop</string>
-    <string name="home_widget_qr">QR</string>
     <string name="home_widget_map">Map</string>
-
-    <style name="HomeWidgetButton">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">match_parent</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:background">@drawable/home_widget_button_bg</item>
-        <item name="android:gravity">center</item>
-        <item name="android:orientation">vertical</item>
-    </style>
-
-    <style name="HomeWidgetButtonIcon">
-        <item name="android:layout_width">22dp</item>
-        <item name="android:layout_height">22dp</item>
-        <item name="android:contentDescription">@null</item>
-    </style>
-
-    <style name="HomeWidgetButtonLabel">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">2dp</item>
-        <item name="android:ellipsize">end</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:textColor">#E6FFFFFF</item>
-        <item name="android:textSize">11sp</item>
-    </style>
+    <string name="home_widget_description">The map, centred on you or on a friend</string>
+    <string name="home_widget_map_empty">Open CubeChat</string>
+    <string name="home_widget_radio_description">Walkie-talkie: your groups and contacts</string>
+    <string name="home_widget_radio">Walkie-talkie</string>
+    <string name="home_widget_radio_empty">No radios or contacts yet</string>
 </resources>

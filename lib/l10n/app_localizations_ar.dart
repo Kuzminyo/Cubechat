@@ -210,6 +210,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mapFriendsLive => 'على الخريطة الآن';
 
   @override
+  String get homeWidgetFollow => 'إظهار في الأداة';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'الأداة تتابع الآن $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'الأداة تتابعك الآن';
+
+  @override
+  String get homeWidgetYou => 'أنت';
+
+  @override
+  String get homeWidgetNoPosition => 'لا يوجد موقع بعد';
+
+  @override
+  String get homeWidgetRadioEmpty => 'لا توجد أجهزة لاسلكي أو جهات اتصال بعد';
+
+  @override
   String get mapFriendsIdle => 'لا يوجد موقع حاليًا';
 
   @override

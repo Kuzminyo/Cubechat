@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "अभी मैप पर",
+  "homeWidgetFollow": "विजेट पर दिखाएँ",
+  "homeWidgetFollowing": "विजेट अब {name} को दिखा रहा है",
+  "homeWidgetFollowingYou": "विजेट अब आपको दिखा रहा है",
+  "homeWidgetYou": "आप",
+  "homeWidgetNoPosition": "अभी कोई स्थान नहीं",
+  "homeWidgetRadioEmpty": "अभी कोई रेडियो या संपर्क नहीं",
   "mapFriendsIdle": "अभी कोई लोकेशन नहीं",
   "mapInviteTitle": "मैप पर आमंत्रित करें",
   "mapInviteHint": "एक या ज़्यादा चैट चुनें",

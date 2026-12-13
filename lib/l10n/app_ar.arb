@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "على الخريطة الآن",
+  "homeWidgetFollow": "إظهار في الأداة",
+  "homeWidgetFollowing": "الأداة تتابع الآن {name}",
+  "homeWidgetFollowingYou": "الأداة تتابعك الآن",
+  "homeWidgetYou": "أنت",
+  "homeWidgetNoPosition": "لا يوجد موقع بعد",
+  "homeWidgetRadioEmpty": "لا توجد أجهزة لاسلكي أو جهات اتصال بعد",
   "mapFriendsIdle": "لا يوجد موقع حاليًا",
   "mapInviteTitle": "دعوة إلى الخريطة",
   "mapInviteHint": "اختر دردشة واحدة أو أكثر",

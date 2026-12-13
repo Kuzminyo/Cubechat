@@ -43,6 +43,25 @@ class BuildProbe {
     }
   }
 
+  /// Whether this iPhone build carries a Google Maps key. Without one the
+  /// iOS SDK throws when a map is created — tolerable on the Map tab, which
+  /// somebody opens, not for the home-screen widget's hidden map, which
+  /// would take the app down by itself. Anywhere the native side does not
+  /// answer, assumed true: Android draws a grey map without a key rather
+  /// than crash.
+  static Future<bool> hasMapsKey() async {
+    try {
+      final facts =
+          await _channel.invokeMapMethod<String, dynamic>('buildFacts');
+      final tail = facts?['mapsKeyTail'];
+      return tail is! String || (tail != 'missing' && tail != 'none');
+    } on MissingPluginException {
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Say how long a cold start took, once the first frame is on screen.
   ///
   /// [sinceMain] is Dart's own share. The process age, asked of Android,

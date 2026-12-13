@@ -44,6 +44,7 @@ import '../features/moderation/data/hidden_authors.dart';
 import '../features/moderation/data/report_client.dart';
 import '../features/moderation/data/terms_controller.dart';
 import '../features/onboarding/data/onboarding_controller.dart';
+import '../features/home_widget/data/home_widget_follow.dart';
 import '../features/home_widget/data/home_widget_sync.dart';
 import '../features/peers/data/typing_controller.dart';
 import '../features/peers/data/presence_controller.dart';
@@ -295,6 +296,7 @@ Future<void> emergencyWipe(WidgetRef ref, {bool releaseName = true}) async {
     userChatFoldersControllerProvider,
     mapFriendsControllerProvider,
     mapPresenceStoreProvider,
+    homeWidgetFollowProvider,
     pinnedControllerProvider,
     draftsControllerProvider,
     readMarkersControllerProvider,

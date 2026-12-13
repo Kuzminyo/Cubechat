@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "Acum pe hartă",
+  "homeWidgetFollow": "Arată în widget",
+  "homeWidgetFollowing": "Widgetul urmărește acum pe {name}",
+  "homeWidgetFollowingYou": "Widgetul te urmărește pe tine",
+  "homeWidgetYou": "Tu",
+  "homeWidgetNoPosition": "Încă nicio poziție",
+  "homeWidgetRadioEmpty": "Încă nu există stații sau contacte",
   "mapFriendsIdle": "Fără poziție acum",
   "mapInviteTitle": "Invită pe hartă",
   "mapInviteHint": "Alege unul sau mai multe chaturi",

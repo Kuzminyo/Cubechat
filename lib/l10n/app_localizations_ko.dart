@@ -201,6 +201,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mapFriendsLive => '지금 지도에 표시 중';
 
   @override
+  String get homeWidgetFollow => '위젯에 표시';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return '위젯이 이제 $name님을 따라갑니다';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => '위젯이 이제 나를 따라갑니다';
+
+  @override
+  String get homeWidgetYou => '나';
+
+  @override
+  String get homeWidgetNoPosition => '아직 위치 없음';
+
+  @override
+  String get homeWidgetRadioEmpty => '아직 무전 채널이나 연락처가 없습니다';
+
+  @override
   String get mapFriendsIdle => '현재 위치 없음';
 
   @override

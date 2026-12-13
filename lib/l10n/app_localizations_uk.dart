@@ -209,6 +209,26 @@ class AppLocalizationsUk extends AppLocalizations {
   String get mapFriendsLive => 'Зараз на мапі';
 
   @override
+  String get homeWidgetFollow => 'Показувати на віджеті';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'Віджет стежить за $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'Віджет стежить за вами';
+
+  @override
+  String get homeWidgetYou => 'Ви';
+
+  @override
+  String get homeWidgetNoPosition => 'Поки немає координат';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Поки немає рацій і контактів';
+
+  @override
   String get mapFriendsIdle => 'Позиції зараз немає';
 
   @override

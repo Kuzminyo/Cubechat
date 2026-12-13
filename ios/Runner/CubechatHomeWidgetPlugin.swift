@@ -2,9 +2,10 @@ import Flutter
 import UIKit
 import WidgetKit
 
-/// `cubechat/home_widget` on iPhone: where the app leaves what the widget
-/// extension (ios/CubechatWidget) draws — `state.json` with the labels and
-/// `map.png` — in the App Group container both processes can read
+/// `cubechat/home_widget` on iPhone: where the app leaves what the two
+/// widgets in the extension (ios/CubechatWidget) draw — the map's `map.json`
+/// and `map.png`, the walkie-talkie's `radio.json` — in the App Group
+/// container both processes can read
 /// (docs/superpowers/specs/2026-12-13-home-widget-design.md).
 ///
 /// Every call ends with `WidgetCenter.reloadAllTimelines()`: the widget
@@ -39,16 +40,23 @@ final class CubechatHomeWidgetPlugin: NSObject {
     guard let dir = Self.directory() else { return }
     let fm = FileManager.default
     switch method {
-    case "setState":
-      guard let json = arguments?["json"] as? String else { return }
-      write(Data(json.utf8), to: dir.appendingPathComponent("state.json"))
     case "setMap":
+      guard let json = arguments?["json"] as? String else { return }
       let target = dir.appendingPathComponent("map.png")
       if let png = arguments?["png"] as? FlutterStandardTypedData {
         write(png.data, to: target)
       } else {
         try? fm.removeItem(at: target)
       }
+      write(Data(json.utf8), to: dir.appendingPathComponent("map.json"))
+      // The first widget's labels; nothing reads them any more.
+      try? fm.removeItem(at: dir.appendingPathComponent("state.json"))
+    case "setMapCaption":
+      guard let json = arguments?["json"] as? String else { return }
+      write(Data(json.utf8), to: dir.appendingPathComponent("map.json"))
+    case "setRadio":
+      guard let json = arguments?["json"] as? String else { return }
+      write(Data(json.utf8), to: dir.appendingPathComponent("radio.json"))
     case "clear":
       try? fm.removeItem(at: dir)
     default:

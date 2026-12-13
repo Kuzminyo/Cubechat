@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "Teď na mapě",
+  "homeWidgetFollow": "Zobrazit ve widgetu",
+  "homeWidgetFollowing": "Widget teď sleduje: {name}",
+  "homeWidgetFollowingYou": "Widget teď sleduje tebe",
+  "homeWidgetYou": "Ty",
+  "homeWidgetNoPosition": "Zatím bez polohy",
+  "homeWidgetRadioEmpty": "Zatím žádné vysílačky ani kontakty",
   "mapFriendsIdle": "Teď bez polohy",
   "mapInviteTitle": "Pozvat na mapu",
   "mapInviteHint": "Vyberte jeden nebo více chatů",

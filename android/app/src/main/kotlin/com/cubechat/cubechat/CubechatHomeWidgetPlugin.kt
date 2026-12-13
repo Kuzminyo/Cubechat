@@ -9,16 +9,17 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * `cubechat/home_widget`: where the app leaves what [CubechatHomeWidget]
- * draws (home_widget_bridge.dart on the Dart side).
+ * `cubechat/home_widget`: where the app leaves what the two widgets draw —
+ * [CubechatHomeWidget], the map, and [CubechatRadioWidget], the
+ * walkie-talkie (home_widget_bridge.dart on the Dart side).
  *
  * On the application's engine, not the Activity's, like the other channels
  * in [MainApplication]: a wipe can run with no Activity alive, and its
  * `clear` must still reach the files.
  *
  * Files are written to a temporary name and renamed into place, so a
- * launcher redrawing at the wrong moment reads the old picture or the new
- * one, never half of one.
+ * launcher redrawing at the wrong moment reads the old file or the new one,
+ * never half of one.
  */
 class CubechatHomeWidgetPlugin(
     private val context: Context,
@@ -32,7 +33,6 @@ class CubechatHomeWidgetPlugin(
             worker.execute {
                 try {
                     onCall(call)
-                    CubechatHomeWidget.refresh(context)
                     main.post { result.success(null) }
                 } catch (e: Exception) {
                     android.util.Log.w("CubechatHomeWidget", "${call.method} failed", e)
@@ -44,16 +44,31 @@ class CubechatHomeWidgetPlugin(
 
     private fun onCall(call: MethodCall) {
         when (call.method) {
-            "setState" -> {
-                val json = call.argument<String>("json") ?: return
-                write(CubechatHomeWidget.stateFile(context), json.toByteArray())
-            }
             "setMap" -> {
+                val json = call.argument<String>("json") ?: return
                 val png = call.argument<ByteArray>("png")
-                val file = CubechatHomeWidget.mapFile(context)
-                if (png == null) file.delete() else write(file, png)
+                val picture = CubechatHomeWidget.mapFile(context)
+                if (png == null) picture.delete() else write(picture, png)
+                write(CubechatHomeWidget.mapStateFile(context), json.toByteArray())
+                // The first widget's labels; nothing reads them any more.
+                File(CubechatHomeWidget.dir(context), "state.json").delete()
+                CubechatHomeWidget.refresh(context)
             }
-            "clear" -> CubechatHomeWidget.dir(context).deleteRecursively()
+            "setMapCaption" -> {
+                val json = call.argument<String>("json") ?: return
+                write(CubechatHomeWidget.mapStateFile(context), json.toByteArray())
+                CubechatHomeWidget.refresh(context)
+            }
+            "setRadio" -> {
+                val json = call.argument<String>("json") ?: return
+                write(CubechatRadioWidget.stateFile(context), json.toByteArray())
+                CubechatRadioWidget.refresh(context)
+            }
+            "clear" -> {
+                CubechatHomeWidget.dir(context).deleteRecursively()
+                CubechatHomeWidget.refresh(context)
+                CubechatRadioWidget.refresh(context)
+            }
             else -> Unit
         }
     }

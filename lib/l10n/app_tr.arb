@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "Şu an haritada",
+  "homeWidgetFollow": "Widget'ta göster",
+  "homeWidgetFollowing": "Widget artık {name} kişisini izliyor",
+  "homeWidgetFollowingYou": "Widget artık seni izliyor",
+  "homeWidgetYou": "Sen",
+  "homeWidgetNoPosition": "Henüz konum yok",
+  "homeWidgetRadioEmpty": "Henüz telsiz veya kişi yok",
   "mapFriendsIdle": "Şu an konum yok",
   "mapInviteTitle": "Haritaya davet et",
   "mapInviteHint": "Bir veya daha fazla sohbet seçin",

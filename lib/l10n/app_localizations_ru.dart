@@ -211,6 +211,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mapFriendsLive => 'Сейчас на карте';
 
   @override
+  String get homeWidgetFollow => 'Показывать на виджете';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'Виджет следит за $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'Виджет следит за вами';
+
+  @override
+  String get homeWidgetYou => 'Вы';
+
+  @override
+  String get homeWidgetNoPosition => 'Пока нет координат';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Пока нет раций и контактов';
+
+  @override
   String get mapFriendsIdle => 'Местоположения сейчас нет';
 
   @override

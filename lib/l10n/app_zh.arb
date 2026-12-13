@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "正在地图上",
+  "homeWidgetFollow": "在小组件中显示",
+  "homeWidgetFollowing": "小组件正在跟随 {name}",
+  "homeWidgetFollowingYou": "小组件正在跟随你",
+  "homeWidgetYou": "你",
+  "homeWidgetNoPosition": "暂无位置",
+  "homeWidgetRadioEmpty": "暂无对讲频道或联系人",
   "mapFriendsIdle": "暂无位置",
   "mapInviteTitle": "邀请到地图",
   "mapInviteHint": "选择一个或多个聊天",

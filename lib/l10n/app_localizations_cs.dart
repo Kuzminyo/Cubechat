@@ -208,6 +208,26 @@ class AppLocalizationsCs extends AppLocalizations {
   String get mapFriendsLive => 'Teď na mapě';
 
   @override
+  String get homeWidgetFollow => 'Zobrazit ve widgetu';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'Widget teď sleduje: $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'Widget teď sleduje tebe';
+
+  @override
+  String get homeWidgetYou => 'Ty';
+
+  @override
+  String get homeWidgetNoPosition => 'Zatím bez polohy';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Zatím žádné vysílačky ani kontakty';
+
+  @override
   String get mapFriendsIdle => 'Teď bez polohy';
 
   @override

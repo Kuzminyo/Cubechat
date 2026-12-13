@@ -492,6 +492,42 @@ abstract class AppLocalizations {
   /// **'On the map now'**
   String get mapFriendsLive;
 
+  /// No description provided for @homeWidgetFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on the widget'**
+  String get homeWidgetFollow;
+
+  /// No description provided for @homeWidgetFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'The widget now follows {name}'**
+  String homeWidgetFollowing(String name);
+
+  /// No description provided for @homeWidgetFollowingYou.
+  ///
+  /// In en, this message translates to:
+  /// **'The widget now follows you'**
+  String get homeWidgetFollowingYou;
+
+  /// No description provided for @homeWidgetYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get homeWidgetYou;
+
+  /// No description provided for @homeWidgetNoPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'No position yet'**
+  String get homeWidgetNoPosition;
+
+  /// No description provided for @homeWidgetRadioEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No radios or contacts yet'**
+  String get homeWidgetRadioEmpty;
+
   /// No description provided for @mapFriendsIdle.
   ///
   /// In en, this message translates to:

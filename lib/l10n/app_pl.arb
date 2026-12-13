@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "Teraz na mapie",
+  "homeWidgetFollow": "Pokaż w widżecie",
+  "homeWidgetFollowing": "Widżet śledzi teraz: {name}",
+  "homeWidgetFollowingYou": "Widżet śledzi teraz ciebie",
+  "homeWidgetYou": "Ty",
+  "homeWidgetNoPosition": "Brak pozycji",
+  "homeWidgetRadioEmpty": "Brak krótkofalówek i kontaktów",
   "mapFriendsIdle": "Brak pozycji w tej chwili",
   "mapInviteTitle": "Zaproś na mapę",
   "mapInviteHint": "Wybierz jeden lub więcej czatów",

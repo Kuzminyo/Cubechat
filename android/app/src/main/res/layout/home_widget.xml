@@ -1,134 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The home-screen widget (CubechatHomeWidget,
+<!-- The map widget (CubechatHomeWidget,
      docs/superpowers/specs/2026-12-13-home-widget-design.md).
 
-     The map picture on top, the four buttons under it. With no picture the
-     logo row stands where the map would be. Only the views RemoteViews
-     allows: LinearLayout, FrameLayout, ImageView, TextView. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/home_widget_root"
+     The picture fills the whole card, edge to edge: the root is
+     @android:id/background with clipToOutline, which on Android 12+ lets the
+     launcher clip it to its own corner radius; before 12 the corners are
+     rounded into the bitmap itself. The person's name and the time of their
+     position sit on it bottom-left. With no picture, the logo and a line say
+     why. Only the views RemoteViews allows: FrameLayout, LinearLayout,
+     ImageView, TextView. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/home_widget_bg"
-    android:orientation="vertical"
-    android:padding="8dp">
+    android:clipToOutline="true">
 
-    <FrameLayout
-        android:id="@+id/home_widget_map_frame"
+    <ImageView
+        android:id="@+id/home_widget_map"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:visibility="gone">
-
-        <ImageView
-            android:id="@+id/home_widget_map"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="centerCrop" />
-
-        <TextView
-            android:id="@+id/home_widget_map_time"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:layout_margin="6dp"
-            android:background="@drawable/home_widget_caption_bg"
-            android:paddingStart="6dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="6dp"
-            android:paddingBottom="2dp"
-            android:textColor="#FFFFFFFF"
-            android:textSize="11sp" />
-    </FrameLayout>
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
 
     <LinearLayout
-        android:id="@+id/home_widget_header"
+        android:id="@+id/home_widget_empty"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
         android:gravity="center"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:padding="12dp">
 
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:contentDescription="@null"
             android:src="@mipmap/ic_launcher" />
 
         <TextView
+            android:id="@+id/home_widget_empty_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="@string/push_default_title"
-            android:textColor="#FFFFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="@string/home_widget_map_empty"
+            android:textColor="#B3FFFFFF"
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginTop="8dp"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:id="@+id/home_widget_radio"
-            style="@style/HomeWidgetButton">
-
-            <ImageView
-                style="@style/HomeWidgetButtonIcon"
-                android:src="@drawable/ic_widget_radio" />
-
-            <TextView
-                android:id="@+id/home_widget_radio_label"
-                style="@style/HomeWidgetButtonLabel"
-                android:text="@string/home_widget_radio" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/home_widget_airdrop"
-            style="@style/HomeWidgetButton"
-            android:layout_marginStart="6dp">
-
-            <ImageView
-                style="@style/HomeWidgetButtonIcon"
-                android:src="@drawable/ic_widget_airdrop" />
-
-            <TextView
-                android:id="@+id/home_widget_airdrop_label"
-                style="@style/HomeWidgetButtonLabel"
-                android:text="@string/home_widget_airdrop" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/home_widget_qr"
-            style="@style/HomeWidgetButton"
-            android:layout_marginStart="6dp">
-
-            <ImageView
-                style="@style/HomeWidgetButtonIcon"
-                android:src="@drawable/ic_widget_qr" />
-
-            <TextView
-                android:id="@+id/home_widget_qr_label"
-                style="@style/HomeWidgetButtonLabel"
-                android:text="@string/home_widget_qr" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/home_widget_map_button"
-            style="@style/HomeWidgetButton"
-            android:layout_marginStart="6dp">
-
-            <ImageView
-                style="@style/HomeWidgetButtonIcon"
-                android:src="@drawable/ic_widget_map" />
-
-            <TextView
-                android:id="@+id/home_widget_map_label"
-                style="@style/HomeWidgetButtonLabel"
-                android:text="@string/home_widget_map" />
-        </LinearLayout>
-    </LinearLayout>
-</LinearLayout>
+    <TextView
+        android:id="@+id/home_widget_caption"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="8dp"
+        android:background="@drawable/home_widget_caption_bg"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingStart="8dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="3dp"
+        android:textColor="#FFFFFFFF"
+        android:textSize="11sp"
+        android:visibility="gone" />
+</FrameLayout>

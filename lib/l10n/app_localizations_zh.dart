@@ -200,6 +200,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mapFriendsLive => '正在地图上';
 
   @override
+  String get homeWidgetFollow => '在小组件中显示';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return '小组件正在跟随 $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => '小组件正在跟随你';
+
+  @override
+  String get homeWidgetYou => '你';
+
+  @override
+  String get homeWidgetNoPosition => '暂无位置';
+
+  @override
+  String get homeWidgetRadioEmpty => '暂无对讲频道或联系人';
+
+  @override
   String get mapFriendsIdle => '暂无位置';
 
   @override

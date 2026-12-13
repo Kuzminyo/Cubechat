@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../../core/widgets/glass_toast.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../chats/models/chat.dart';
 import '../../chats/presentation/chats_list_screen.dart';
+import '../../home_widget/data/home_widget_follow.dart';
 import '../../peers/data/known_peers_controller.dart';
 import '../../peers/models/known_peer.dart';
 import '../../peers/presentation/widgets/peer_avatar.dart';
@@ -39,6 +42,7 @@ class _MapFriendsSheet extends ConsumerWidget {
     final friends = ref.watch(mapFriendsControllerProvider);
     final peers = ref.watch(knownPeersControllerProvider);
     final live = ref.watch(sharedMapLocationsProvider);
+    final followed = ref.watch(homeWidgetFollowProvider);
     final chats = {
       for (final chat in ref.watch(chatsProvider)) chat.peerId: chat,
     };
@@ -200,32 +204,43 @@ class _MapFriendsSheet extends ConsumerWidget {
                           fontSize: 12,
                         ),
                       ),
-                      trailing: IconButton(
-                        tooltip: t.mapFriendsRemove,
-                        icon: Icon(
-                          Icons.person_remove_alt_1_rounded,
-                          color: AppColors.danger,
-                        ),
-                        onPressed: () async {
-                          final messenger = AppLocalizations.of(context);
-                          await ref
-                              .read(mapFriendsControllerProvider.notifier)
-                              .forget(chatId);
-                          // Their pin goes with them: dropping someone has to
-                          // clear the position already on screen, or the person
-                          // you just removed keeps standing there until their
-                          // last beacon times out.
-                          ref
-                              .read(mapPresenceStoreProvider.notifier)
-                              .forget(chatId);
-                          if (!context.mounted) return;
-                          showGlassToast(
-                            context,
-                            messenger.mapFriendsRemoved(name),
-                            icon: Icons.person_remove_alt_1_rounded,
-                            tone: ToastTone.success,
-                          );
-                        },
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Whom the map widget on the home screen follows:
+                          // this friend, or — tapped again — yourself.
+                          IconButton(
+                            key: ValueKey('map-friend-widget-$chatId'),
+                            tooltip: t.homeWidgetFollow,
+                            isSelected: followed == chatId,
+                            icon: Icon(
+                              Icons.widgets_outlined,
+                              color: AppColors.textOnGlassDim,
+                            ),
+                            selectedIcon: Icon(
+                              Icons.widgets_rounded,
+                              color: AppColors.brandPrimary,
+                            ),
+                            onPressed: () {
+                              final next =
+                                  followed == chatId ? null : chatId;
+                              unawaited(
+                                ref
+                                    .read(homeWidgetFollowProvider.notifier)
+                                    .follow(next),
+                              );
+                              showGlassToast(
+                                context,
+                                next == null
+                                    ? t.homeWidgetFollowingYou
+                                    : t.homeWidgetFollowing(name),
+                                icon: Icons.widgets_rounded,
+                                tone: ToastTone.success,
+                              );
+                            },
+                          ),
+                          _RemoveButton(chatId: chatId, name: name),
+                        ],
                       ),
                     );
                   },
@@ -268,5 +283,45 @@ class _MapFriendsSheet extends ConsumerWidget {
     final chatName = chats[chatId]?.peerName;
     if (chatName != null && chatName.trim().isNotEmpty) return chatName;
     return chatId.length > 12 ? '${chatId.substring(0, 12)}…' : chatId;
+  }
+}
+
+/// Takes a friend off the map, and their pin with them.
+class _RemoveButton extends ConsumerWidget {
+  const _RemoveButton({required this.chatId, required this.name});
+
+  final String chatId;
+  final String name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    return IconButton(
+      tooltip: t.mapFriendsRemove,
+      icon: Icon(
+        Icons.person_remove_alt_1_rounded,
+        color: AppColors.danger,
+      ),
+      onPressed: () async {
+        final messenger = AppLocalizations.of(context);
+        await ref.read(mapFriendsControllerProvider.notifier).forget(chatId);
+        // Their pin goes with them: dropping someone has to clear the
+        // position already on screen, or the person you just removed keeps
+        // standing there until their last beacon times out.
+        ref.read(mapPresenceStoreProvider.notifier).forget(chatId);
+        // Nor does the home-screen widget keep following somebody who is no
+        // longer on your map.
+        if (ref.read(homeWidgetFollowProvider) == chatId) {
+          unawaited(ref.read(homeWidgetFollowProvider.notifier).follow(null));
+        }
+        if (!context.mounted) return;
+        showGlassToast(
+          context,
+          messenger.mapFriendsRemoved(name),
+          icon: Icons.person_remove_alt_1_rounded,
+          tone: ToastTone.success,
+        );
+      },
+    );
   }
 }

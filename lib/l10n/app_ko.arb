@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "지금 지도에 표시 중",
+  "homeWidgetFollow": "위젯에 표시",
+  "homeWidgetFollowing": "위젯이 이제 {name}님을 따라갑니다",
+  "homeWidgetFollowingYou": "위젯이 이제 나를 따라갑니다",
+  "homeWidgetYou": "나",
+  "homeWidgetNoPosition": "아직 위치 없음",
+  "homeWidgetRadioEmpty": "아직 무전 채널이나 연락처가 없습니다",
   "mapFriendsIdle": "현재 위치 없음",
   "mapInviteTitle": "지도에 초대",
   "mapInviteHint": "채팅을 하나 이상 선택하세요",

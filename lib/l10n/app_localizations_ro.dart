@@ -209,6 +209,26 @@ class AppLocalizationsRo extends AppLocalizations {
   String get mapFriendsLive => 'Acum pe hartă';
 
   @override
+  String get homeWidgetFollow => 'Arată în widget';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'Widgetul urmărește acum pe $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'Widgetul te urmărește pe tine';
+
+  @override
+  String get homeWidgetYou => 'Tu';
+
+  @override
+  String get homeWidgetNoPosition => 'Încă nicio poziție';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Încă nu există stații sau contacte';
+
+  @override
   String get mapFriendsIdle => 'Fără poziție acum';
 
   @override

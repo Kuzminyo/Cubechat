@@ -67,6 +67,12 @@
     }
   },
   "mapFriendsLive": "ახლა რუკაზეა",
+  "homeWidgetFollow": "ვიჯეტზე ჩვენება",
+  "homeWidgetFollowing": "ვიჯეტი ახლა მიჰყვება: {name}",
+  "homeWidgetFollowingYou": "ვიჯეტი ახლა შენ მოგყვება",
+  "homeWidgetYou": "შენ",
+  "homeWidgetNoPosition": "მდებარეობა ჯერ არ არის",
+  "homeWidgetRadioEmpty": "რაციები და კონტაქტები ჯერ არ არის",
   "mapFriendsIdle": "მდებარეობა ახლა არ არის",
   "mapInviteTitle": "რუკაზე მოწვევა",
   "mapInviteHint": "აირჩიეთ ერთი ან რამდენიმე ჩატი",

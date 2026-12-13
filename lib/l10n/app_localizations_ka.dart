@@ -208,6 +208,26 @@ class AppLocalizationsKa extends AppLocalizations {
   String get mapFriendsLive => 'ახლა რუკაზეა';
 
   @override
+  String get homeWidgetFollow => 'ვიჯეტზე ჩვენება';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'ვიჯეტი ახლა მიჰყვება: $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'ვიჯეტი ახლა შენ მოგყვება';
+
+  @override
+  String get homeWidgetYou => 'შენ';
+
+  @override
+  String get homeWidgetNoPosition => 'მდებარეობა ჯერ არ არის';
+
+  @override
+  String get homeWidgetRadioEmpty => 'რაციები და კონტაქტები ჯერ არ არის';
+
+  @override
   String get mapFriendsIdle => 'მდებარეობა ახლა არ არის';
 
   @override

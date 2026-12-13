@@ -333,13 +333,14 @@
         <receiver
             android:name=".IncomingCallReceiver"
             android:exported="false" />
-        <!-- The home-screen widget (CubechatHomeWidget). Exported because the
-             launcher, another app, delivers its updates; the action is one
+        <!-- The home-screen widgets: the map (CubechatHomeWidget) and the
+             walkie-talkie (CubechatRadioWidget). Exported because the
+             launcher, another app, delivers their updates; the action is one
              only the system sends. -->
         <receiver
             android:name=".CubechatHomeWidget"
             android:exported="true"
-            android:label="@string/push_default_title">
+            android:label="@string/home_widget_map">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -347,6 +348,23 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/home_widget_info" />
         </receiver>
+        <receiver
+            android:name=".CubechatRadioWidget"
+            android:exported="true"
+            android:label="@string/home_widget_radio">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_widget_radio_info" />
+        </receiver>
+        <!-- The walkie-talkie widget's list rows. Only the system, holding
+             BIND_REMOTEVIEWS, may bind it. -->
+        <service
+            android:name=".CubechatRadioWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <!-- Where the package installer reports on our own update. -->
         <receiver
             android:name=".SelfUpdateReceiver"

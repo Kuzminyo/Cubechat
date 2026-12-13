@@ -211,6 +211,26 @@ class AppLocalizationsPl extends AppLocalizations {
   String get mapFriendsLive => 'Teraz na mapie';
 
   @override
+  String get homeWidgetFollow => 'Pokaż w widżecie';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'Widżet śledzi teraz: $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'Widżet śledzi teraz ciebie';
+
+  @override
+  String get homeWidgetYou => 'Ty';
+
+  @override
+  String get homeWidgetNoPosition => 'Brak pozycji';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Brak krótkofalówek i kontaktów';
+
+  @override
   String get mapFriendsIdle => 'Brak pozycji w tej chwili';
 
   @override

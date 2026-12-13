@@ -305,7 +305,11 @@ message, to the chat you chose, for the time you choose.
   Google Maps, depending on the layer you pick; the dark layer is
   OpenStreetMap's tiles, darkened on the device. Those servers see your IP
   address and which map squares you asked for — which reveals roughly where
-  you are looking, though not necessarily where you are. On a computer the
+  you are looking, though not necessarily where you are. With the map widget
+  on your home screen, the phone also fetches, while the app is open, the
+  squares around the person the widget follows — you, or the friend you
+  chose — to draw its picture; the picture itself stays on the phone and is
+  deleted while the app lock is on. On a computer the
   map always comes from the first three, since Google's map has no
   Windows version. A computer only shows the map: it never reads or sends its
   own location, even when the phone it was signed in from shares one.

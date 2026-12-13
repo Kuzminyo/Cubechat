@@ -209,6 +209,26 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mapFriendsLive => 'Jetzt auf der Karte';
 
   @override
+  String get homeWidgetFollow => 'Im Widget zeigen';
+
+  @override
+  String homeWidgetFollowing(String name) {
+    return 'Das Widget folgt jetzt $name';
+  }
+
+  @override
+  String get homeWidgetFollowingYou => 'Das Widget folgt jetzt dir';
+
+  @override
+  String get homeWidgetYou => 'Du';
+
+  @override
+  String get homeWidgetNoPosition => 'Noch keine Position';
+
+  @override
+  String get homeWidgetRadioEmpty => 'Noch keine Funkgruppen oder Kontakte';
+
+  @override
   String get mapFriendsIdle => 'Gerade kein Standort';
 
   @override
