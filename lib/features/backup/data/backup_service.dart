@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -26,6 +27,8 @@ import '../../chat/data/pinned_controller.dart';
 import '../../chats/data/favorites_controller.dart';
 import '../../chats/data/read_markers_controller.dart';
 import '../../chats/data/recent_searches_controller.dart';
+import '../../cube_id/data/cube_id_controller.dart';
+import '../../cube_id/data/known_names_controller.dart';
 import '../../files/data/file_transfer_controller.dart';
 import '../../peers/data/known_peers_controller.dart';
 import '../../channels/data/channel_avatars_controller.dart';
@@ -381,6 +384,10 @@ class BackupService {
     }
     _invalidateState();
     await _warmRestoredIdentity();
+    // The @name: the copy may predate it, but the server keeps it for the key
+    // just restored — asked now, so the restored account has its name back
+    // without anyone opening the Cube ID screen. Never throws.
+    unawaited(_ref.read(cubeIdControllerProvider.notifier).adoptServersName());
   }
 
   /// Read back the two things a person looks at first, before returning.
@@ -512,6 +519,10 @@ class BackupService {
   }
 
   void _invalidateState() {
+    // Kept in memory from before the restore otherwise, and the restored
+    // `cubeId.state` in the box went unread until the next launch.
+    _ref.invalidate(cubeIdControllerProvider);
+    _ref.invalidate(knownNamesProvider);
     _ref.invalidate(messagingServiceProvider);
     _ref.invalidate(prekeyServiceProvider);
     _ref.invalidate(identityProvider);

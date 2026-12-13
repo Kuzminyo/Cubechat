@@ -39,6 +39,14 @@ class _CubeIdScreenState extends ConsumerState<CubeIdScreen> {
   String _asked = '';
 
   @override
+  void initState() {
+    super.initState();
+    // A name the server keeps for our key while this phone forgot it would
+    // otherwise read as "taken" and refuse every recovery.
+    unawaited(ref.read(cubeIdControllerProvider.notifier).adoptServersName());
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
     _field.dispose();
@@ -85,8 +93,11 @@ class _CubeIdScreenState extends ConsumerState<CubeIdScreen> {
   Future<void> _claim() async {
     if (_busy) return;
     setState(() => _busy = true);
-    final result =
-        await ref.read(cubeIdControllerProvider.notifier).claim(_field.text);
+    final ctl = ref.read(cubeIdControllerProvider.notifier);
+    final result = await ctl.claim(_field.text);
+    if (result case CubeIdRefused(code: 'has-name')) {
+      await ctl.adoptServersName();
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -238,9 +249,14 @@ class _CubeIdScreenState extends ConsumerState<CubeIdScreen> {
       second: t.cubeIdEmailField,
     );
     if (answer == null || answer.length < 2 || !mounted) return;
-    final result = await ref
-        .read(cubeIdControllerProvider.notifier)
-        .recover(answer[0], answer[1]);
+    final ctl = ref.read(cubeIdControllerProvider.notifier);
+    final result = await ctl.recover(answer[0], answer[1]);
+    // `has-name`: this key already owns a name — take it rather than say the
+    // recovery failed.
+    if (result case CubeIdRefused(code: 'has-name')) {
+      await ctl.adoptServersName();
+      if (ref.read(cubeIdControllerProvider).name != null) return;
+    }
     if (mounted) _toastFor(result, t.cubeIdRecoverSent);
   }
 

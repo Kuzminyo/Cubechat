@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cubechat/app/bindings.dart';
 import 'package:cubechat/core/crypto/identity_service.dart';
@@ -6,6 +7,8 @@ import 'package:cubechat/core/storage/hive_cipher.dart';
 import 'package:cubechat/core/storage/hive_init.dart';
 import 'package:cubechat/features/backup/data/backup_service.dart';
 import 'package:cubechat/features/backup/data/backup_codec.dart';
+import 'package:cubechat/features/cube_id/data/cube_id_client.dart';
+import 'package:cubechat/features/cube_id/data/cube_id_controller.dart';
 import 'support/hive_settle.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -110,5 +113,43 @@ void main() {
     final afterIdentity = await container.read(identityProvider.future);
     expect(afterIdentity.publicKey, beforeIdentity.publicKey);
     expect(afterIdentity.signPublicKey, beforeIdentity.signPublicKey);
+  });
+
+  test('a restore brings back the @name, even from a copy made before it',
+      () async {
+    CubeIdController.cardSourceOverride =
+        (_) async => Uint8List.fromList(List<int>.generate(200, (i) => i));
+    addTearDown(() => CubeIdController.cardSourceOverride = null);
+    var serverHasIt = false;
+    final c = ProviderContainer(
+      overrides: [
+        ...appBindings,
+        cubeIdClientProvider.overrideWithValue(
+          CubeIdClient(
+            http: (m, u, {body}) async => serverHasIt
+                ? (status: 200, body: '{"name":"kuzminyo"}')
+                : (status: 404, body: '{"error":"no-name"}'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    const password = 'portable profile password';
+    final service = c.read(backupServiceProvider);
+    final copy = await service.create(password: password);
+
+    // The name is taken after the copy, then the phone forgets it.
+    serverHasIt = true;
+    final ctl = c.read(cubeIdControllerProvider.notifier);
+    await ctl.loaded;
+    await ctl.claim('kuzminyo');
+    await ctl.clear();
+
+    await service.restore(copy, password: password);
+    for (var i = 0; i < 50; i++) {
+      if (c.read(cubeIdControllerProvider).name != null) break;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(c.read(cubeIdControllerProvider).name, 'kuzminyo');
   });
 }

@@ -206,6 +206,34 @@ void main() {
     expect(c.read(cubeIdControllerProvider).name, 'dima');
   });
 
+  test('a name the server keeps for our key is taken back, card and all',
+      () async {
+    final ops = <String>[];
+    final c = containerWith((m, u, {body}) async {
+      if (body != null) ops.add(opOf(body));
+      return (status: 200, body: '{"name":"kuzminyo"}');
+    });
+    final ctl = c.read(cubeIdControllerProvider.notifier);
+    await ctl.loaded;
+    await ctl.adoptServersName();
+    expect(c.read(cubeIdControllerProvider).name, 'kuzminyo');
+    // The card it holds may be a restored copy's: sent again at once.
+    expect(ops, ['renew', 'update']);
+    ops.clear();
+    await ctl.adoptServersName();
+    expect(ops, isEmpty, reason: 'a phone with a name asks nothing');
+  });
+
+  test('no name on the server leaves none here', () async {
+    final c = containerWith(
+      (m, u, {body}) async => (status: 404, body: '{"error":"no-name"}'),
+    );
+    final ctl = c.read(cubeIdControllerProvider.notifier);
+    await ctl.loaded;
+    await ctl.adoptServersName();
+    expect(c.read(cubeIdControllerProvider).name, isNull);
+  });
+
   test('a claim carries "nobody", and maintain re-sends a reach that never '
       'reached the server', () async {
     final sent = <Map<dynamic, dynamic>>[];

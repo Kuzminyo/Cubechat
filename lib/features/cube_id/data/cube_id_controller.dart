@@ -401,13 +401,41 @@ class CubeIdController extends Notifier<CubeIdState> {
   Future<void> _claimRecovered() async {
     final waiting = _box?.get(_recoveringKey);
     if (waiting is! String) return;
+    if (await _takeServersName()) {
+      DebugLog.instance.log('CUBEID', 'recovered @${state.name}');
+    }
+  }
+
+  /// Ask the server which name our key owns, and take it as ours. True when
+  /// it named one. The card digest is left empty so that [maintain] sends
+  /// the card and the reach right after.
+  Future<bool> _takeServersName() async {
     final result = await _send({'op': 'renew'});
-    if (result is CubeIdOk && result.name != null) {
-      await _box?.delete(_recoveringKey);
-      await _set(
-        CubeIdState(name: result.name, renewedAt: DateTime.now()),
-      );
-      DebugLog.instance.log('CUBEID', 'recovered @${result.name}');
+    if (result is! CubeIdOk || result.name == null || state.name != null) {
+      return false;
+    }
+    await _box?.delete(_recoveringKey);
+    await _set(CubeIdState(name: result.name, renewedAt: DateTime.now()));
+    ref.read(cubeIdRecoveryProvider.notifier).state = result.recoveryMovesAt;
+    return true;
+  }
+
+  /// This phone thinks it has no name, while the server may still keep one
+  /// for our key: a restore from a copy made before the name was taken, or a
+  /// `no-name` answered to a key that was being rotated, forgets it here
+  /// only. The name then shows as taken — by us — and a recovery is refused
+  /// with `has-name`, so nothing on the screen could bring it back, and with
+  /// nothing renewing it the server would let it lapse after six months.
+  /// Asked when the Cube ID screen opens without a name, and on `has-name`.
+  Future<void> adoptServersName() async {
+    try {
+      await loaded;
+      if (state.name != null) return;
+      if (!await _takeServersName()) return;
+      DebugLog.instance.log('CUBEID', 'the server still had @${state.name}');
+      await maintain();
+    } catch (e) {
+      DebugLog.instance.log('CUBEID', 'asking for our name failed: $e');
     }
   }
 
