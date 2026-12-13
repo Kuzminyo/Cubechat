@@ -6675,7 +6675,7 @@ abstract class AppLocalizations {
   /// No description provided for @cubeIdFieldHint.
   ///
   /// In en, this message translates to:
-  /// **'a–z, 0–9 and _, 3–20 characters'**
+  /// **'Enter a username'**
   String get cubeIdFieldHint;
 
   /// No description provided for @cubeIdAvailable.

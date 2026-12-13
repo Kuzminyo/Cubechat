@@ -3738,7 +3738,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '내 @이름은 내 연락처 카드로 연결됩니다. 서버는 이름과 공개 카드만 보관하며, 메시지는 절대 보관하지 않습니다.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9, _ 사용, 3–20자';
+  String get cubeIdFieldHint => '사용자 이름 입력';
 
   @override
   String get cubeIdAvailable => '사용 가능';

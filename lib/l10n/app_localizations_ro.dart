@@ -3895,7 +3895,7 @@ class AppLocalizationsRo extends AppLocalizations {
       '@numele tău trimite la cardul tău de contact. Serverul păstrează doar numele și cardul tău public — niciodată mesajele.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 și _, 3–20 de caractere';
+  String get cubeIdFieldHint => 'Introdu un nume de utilizator';
 
   @override
   String get cubeIdAvailable => 'Disponibil';

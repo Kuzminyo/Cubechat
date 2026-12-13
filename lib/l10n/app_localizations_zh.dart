@@ -3692,7 +3692,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cubeIdExplainer => '你的 @用户名 指向你的联系人名片。服务器只保存用户名和你的公开名片——绝不保存你的消息。';
 
   @override
-  String get cubeIdFieldHint => 'a–z、0–9 和 _，3–20 个字符';
+  String get cubeIdFieldHint => '输入用户名';
 
   @override
   String get cubeIdAvailable => '可用';

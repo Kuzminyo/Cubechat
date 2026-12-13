@@ -3897,7 +3897,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Ваше @имя указывает на вашу карточку контакта. Сервер хранит только имя и открытую карточку — никогда не сообщения.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 и _, 3–20 символов';
+  String get cubeIdFieldHint => 'Введите имя пользователя';
 
   @override
   String get cubeIdAvailable => 'Свободно';

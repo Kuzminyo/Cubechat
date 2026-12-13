@@ -1851,7 +1851,7 @@
   "requestBlock": "Block",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "Your @name points to your contact card. The server keeps only the name and your public card — never your messages.",
-  "cubeIdFieldHint": "a–z, 0–9 and _, 3–20 characters",
+  "cubeIdFieldHint": "Enter a username",
   "cubeIdAvailable": "Available",
   "cubeIdTaken": "Taken",
   "cubeIdReserved": "Not allowed",

@@ -3834,7 +3834,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'आपका @नाम आपके संपर्क कार्ड की ओर इशारा करता है। सर्वर सिर्फ़ नाम और आपका पब्लिक कार्ड रखता है — आपके मैसेज कभी नहीं।';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 और _, 3–20 अक्षर';
+  String get cubeIdFieldHint => 'उपयोगकर्ता नाम दर्ज करें';
 
   @override
   String get cubeIdAvailable => 'उपलब्ध';

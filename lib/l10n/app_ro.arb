@@ -1342,7 +1342,7 @@
   "requestBlock": "Blochează",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "@numele tău trimite la cardul tău de contact. Serverul păstrează doar numele și cardul tău public — niciodată mesajele.",
-  "cubeIdFieldHint": "a–z, 0–9 și _, 3–20 de caractere",
+  "cubeIdFieldHint": "Introdu un nume de utilizator",
   "cubeIdAvailable": "Disponibil",
   "cubeIdTaken": "Ocupat",
   "cubeIdReserved": "Nepermis",

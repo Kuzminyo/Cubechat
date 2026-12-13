@@ -3912,7 +3912,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Twoja @nazwa wskazuje na twoją wizytówkę. Serwer przechowuje tylko nazwę i publiczną wizytówkę — nigdy twoje wiadomości.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 i _, 3–20 znaków';
+  String get cubeIdFieldHint => 'Wpisz nazwę użytkownika';
 
   @override
   String get cubeIdAvailable => 'Dostępna';

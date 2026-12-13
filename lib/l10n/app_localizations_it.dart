@@ -3872,7 +3872,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il tuo @nome rimanda alla tua scheda contatto. Il server conserva solo il nome e la tua scheda pubblica — mai i tuoi messaggi.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 e _, 3–20 caratteri';
+  String get cubeIdFieldHint => 'Inserisci un nome utente';
 
   @override
   String get cubeIdAvailable => 'Disponibile';

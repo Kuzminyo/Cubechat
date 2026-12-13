@@ -1342,7 +1342,7 @@
   "requestBlock": "Zablokuj",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "Twoja @nazwa wskazuje na twoją wizytówkę. Serwer przechowuje tylko nazwę i publiczną wizytówkę — nigdy twoje wiadomości.",
-  "cubeIdFieldHint": "a–z, 0–9 i _, 3–20 znaków",
+  "cubeIdFieldHint": "Wpisz nazwę użytkownika",
   "cubeIdAvailable": "Dostępna",
   "cubeIdTaken": "Zajęta",
   "cubeIdReserved": "Niedozwolona",

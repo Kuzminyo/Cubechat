@@ -3866,7 +3866,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein @Name verweist auf deine Kontaktkarte. Der Server speichert nur den Namen und deine öffentliche Karte — nie deine Nachrichten.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 und _, 3–20 Zeichen';
+  String get cubeIdFieldHint => 'Benutzernamen eingeben';
 
   @override
   String get cubeIdAvailable => 'Verfügbar';

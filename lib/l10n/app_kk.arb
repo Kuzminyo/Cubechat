@@ -1342,7 +1342,7 @@
   "requestBlock": "Бұғаттау",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "Сіздің @атыңыз контакт картаңызға сілтейді. Сервер тек атты және ашық картаңызды сақтайды — хабарламаларыңызды ешқашан.",
-  "cubeIdFieldHint": "a–z, 0–9 және _, 3–20 таңба",
+  "cubeIdFieldHint": "Пайдаланушы атын енгізіңіз",
   "cubeIdAvailable": "Бос",
   "cubeIdTaken": "Бос емес",
   "cubeIdReserved": "Рұқсат етілмейді",

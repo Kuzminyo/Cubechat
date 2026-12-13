@@ -3872,7 +3872,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Seu @nome aponta para o seu cartão de contato. O servidor guarda só o nome e o seu cartão público — nunca as suas mensagens.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 e _, de 3 a 20 caracteres';
+  String get cubeIdFieldHint => 'Digite um nome de usuário';
 
   @override
   String get cubeIdAvailable => 'Disponível';

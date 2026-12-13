@@ -1342,7 +1342,7 @@
   "requestBlock": "Заблокировать",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "Ваше @имя указывает на вашу карточку контакта. Сервер хранит только имя и открытую карточку — никогда не сообщения.",
-  "cubeIdFieldHint": "a–z, 0–9 и _, 3–20 символов",
+  "cubeIdFieldHint": "Введите имя пользователя",
   "cubeIdAvailable": "Свободно",
   "cubeIdTaken": "Занято",
   "cubeIdReserved": "Недоступно",

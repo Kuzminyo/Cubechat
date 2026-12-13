@@ -1342,7 +1342,7 @@
   "requestBlock": "Blockieren",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "Dein @Name verweist auf deine Kontaktkarte. Der Server speichert nur den Namen und deine öffentliche Karte — nie deine Nachrichten.",
-  "cubeIdFieldHint": "a–z, 0–9 und _, 3–20 Zeichen",
+  "cubeIdFieldHint": "Benutzernamen eingeben",
   "cubeIdAvailable": "Verfügbar",
   "cubeIdTaken": "Vergeben",
   "cubeIdReserved": "Nicht erlaubt",

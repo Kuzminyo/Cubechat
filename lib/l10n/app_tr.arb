@@ -1342,7 +1342,7 @@
   "requestBlock": "Engelle",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "@adınız kişi kartınızı gösterir. Sunucu yalnızca adı ve herkese açık kartınızı saklar — mesajlarınızı asla.",
-  "cubeIdFieldHint": "a–z, 0–9 ve _, 3–20 karakter",
+  "cubeIdFieldHint": "Kullanıcı adı girin",
   "cubeIdAvailable": "Uygun",
   "cubeIdTaken": "Alınmış",
   "cubeIdReserved": "İzin verilmiyor",

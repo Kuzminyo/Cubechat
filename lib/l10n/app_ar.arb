@@ -1342,7 +1342,7 @@
   "requestBlock": "حظر",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "يشير @اسمك إلى بطاقة جهة اتصالك. لا يحتفظ الخادم إلا بالاسم وبطاقتك العامة — ولا يحتفظ برسائلك أبدًا.",
-  "cubeIdFieldHint": "a–z و0–9 و_، من 3 إلى 20 حرفًا",
+  "cubeIdFieldHint": "أدخل اسم المستخدم",
   "cubeIdAvailable": "متاح",
   "cubeIdTaken": "محجوز",
   "cubeIdReserved": "غير مسموح",

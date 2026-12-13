@@ -1342,7 +1342,7 @@
   "requestBlock": "Bloquear",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "Tu @nombre apunta a tu tarjeta de contacto. El servidor guarda solo el nombre y tu tarjeta pública, nunca tus mensajes.",
-  "cubeIdFieldHint": "a–z, 0–9 y _, de 3 a 20 caracteres",
+  "cubeIdFieldHint": "Introduce un nombre de usuario",
   "cubeIdAvailable": "Disponible",
   "cubeIdTaken": "Ocupado",
   "cubeIdReserved": "No permitido",

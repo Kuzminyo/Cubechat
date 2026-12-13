@@ -3928,7 +3928,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'يشير @اسمك إلى بطاقة جهة اتصالك. لا يحتفظ الخادم إلا بالاسم وبطاقتك العامة — ولا يحتفظ برسائلك أبدًا.';
 
   @override
-  String get cubeIdFieldHint => 'a–z و0–9 و_، من 3 إلى 20 حرفًا';
+  String get cubeIdFieldHint => 'أدخل اسم المستخدم';
 
   @override
   String get cubeIdAvailable => 'متاح';

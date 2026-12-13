@@ -3880,7 +3880,7 @@ class AppLocalizationsUk extends AppLocalizations {
       'Ваше @ім’я вказує на вашу картку контакту. Сервер зберігає лише ім’я та публічну картку — ніколи не повідомлення.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 та _, 3–20 символів';
+  String get cubeIdFieldHint => 'Введіть ім\'я користувача';
 
   @override
   String get cubeIdAvailable => 'Вільне';

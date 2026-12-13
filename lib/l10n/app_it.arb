@@ -1342,7 +1342,7 @@
   "requestBlock": "Blocca",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "Il tuo @nome rimanda alla tua scheda contatto. Il server conserva solo il nome e la tua scheda pubblica — mai i tuoi messaggi.",
-  "cubeIdFieldHint": "a–z, 0–9 e _, 3–20 caratteri",
+  "cubeIdFieldHint": "Inserisci un nome utente",
   "cubeIdAvailable": "Disponibile",
   "cubeIdTaken": "Già preso",
   "cubeIdReserved": "Non consentito",

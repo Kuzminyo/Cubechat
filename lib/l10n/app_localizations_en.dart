@@ -3837,7 +3837,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your @name points to your contact card. The server keeps only the name and your public card — never your messages.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 and _, 3–20 characters';
+  String get cubeIdFieldHint => 'Enter a username';
 
   @override
   String get cubeIdAvailable => 'Available';

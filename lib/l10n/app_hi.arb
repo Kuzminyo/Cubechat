@@ -1342,7 +1342,7 @@
   "requestBlock": "ब्लॉक करें",
   "cubeIdTitle": "Cube ID",
   "cubeIdExplainer": "आपका @नाम आपके संपर्क कार्ड की ओर इशारा करता है। सर्वर सिर्फ़ नाम और आपका पब्लिक कार्ड रखता है — आपके मैसेज कभी नहीं।",
-  "cubeIdFieldHint": "a–z, 0–9 और _, 3–20 अक्षर",
+  "cubeIdFieldHint": "उपयोगकर्ता नाम दर्ज करें",
   "cubeIdAvailable": "उपलब्ध",
   "cubeIdTaken": "लिया जा चुका",
   "cubeIdReserved": "अनुमति नहीं",

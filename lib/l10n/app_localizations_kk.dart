@@ -3852,7 +3852,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'Сіздің @атыңыз контакт картаңызға сілтейді. Сервер тек атты және ашық картаңызды сақтайды — хабарламаларыңызды ешқашан.';
 
   @override
-  String get cubeIdFieldHint => 'a–z, 0–9 және _, 3–20 таңба';
+  String get cubeIdFieldHint => 'Пайдаланушы атын енгізіңіз';
 
   @override
   String get cubeIdAvailable => 'Бос';
