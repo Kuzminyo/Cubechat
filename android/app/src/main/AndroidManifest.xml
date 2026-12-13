@@ -333,6 +333,20 @@
         <receiver
             android:name=".IncomingCallReceiver"
             android:exported="false" />
+        <!-- The home-screen widget (CubechatHomeWidget). Exported because the
+             launcher, another app, delivers its updates; the action is one
+             only the system sends. -->
+        <receiver
+            android:name=".CubechatHomeWidget"
+            android:exported="true"
+            android:label="@string/push_default_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_widget_info" />
+        </receiver>
         <!-- Where the package installer reports on our own update. -->
         <receiver
             android:name=".SelfUpdateReceiver"

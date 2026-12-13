@@ -44,6 +44,7 @@ import '../features/moderation/data/hidden_authors.dart';
 import '../features/moderation/data/report_client.dart';
 import '../features/moderation/data/terms_controller.dart';
 import '../features/onboarding/data/onboarding_controller.dart';
+import '../features/home_widget/data/home_widget_sync.dart';
 import '../features/peers/data/typing_controller.dart';
 import '../features/peers/data/presence_controller.dart';
 import '../features/radio/data/radio_controller.dart';
@@ -108,6 +109,9 @@ Future<void> emergencyWipe(WidgetRef ref, {bool releaseName = true}) async {
   // The banners in the shade quote the messages this is about to erase, and a
   // fresh install has none.
   await NotificationService.instance.clearAll();
+  // The home-screen widget's map picture is friends' places on the home
+  // screen, readable without opening anything.
+  await ref.read(homeWidgetSyncProvider).wiped();
   // 1. In-memory state first so nothing tries to re-persist mid-wipe.
   await ref.read(messagesControllerProvider.notifier).clearAll();
   await ref.read(knownPeersControllerProvider.notifier).clear();

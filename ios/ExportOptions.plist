@@ -47,6 +47,9 @@
 		<!-- "Share → CubeChat", embedded in the app (ios/ShareExtension). -->
 		<key>app.cubechat.share</key>
 		<string>cubechat Share App Store</string>
+		<!-- The home-screen widget, embedded in the app (ios/CubechatWidget). -->
+		<key>app.cubechat.widget</key>
+		<string>cubechat Widget App Store</string>
 	</dict>
 
 	<!--

@@ -28,6 +28,7 @@ import 'core/util/app_lifecycle.dart';
 import 'core/util/keyboard_on_return.dart';
 import 'core/util/resume_probe.dart';
 import 'features/profile/data/app_lock_controller.dart';
+import 'features/home_widget/data/home_widget_sync.dart';
 import 'app/wipe_service.dart';
 import 'features/profile/data/dead_mans_switch_controller.dart';
 import 'features/profile/data/privacy_settings_controller.dart';
@@ -167,6 +168,11 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
   }
 
   Future<void> _openCubechatLink(Uri uri) async {
+    // A button on the home-screen widget: `cubechat://widget/<action>`.
+    if (uri.scheme == 'cubechat' && uri.host == 'widget') {
+      _openFromWidget(uri.pathSegments.isEmpty ? '' : uri.pathSegments.first);
+      return;
+    }
     // A phone-to-phone transfer or a computer's sign-in code, opened from
     // Google Lens or the camera rather than the in-app scanner: handed to the
     // scanner as if it had been scanned there.
@@ -299,6 +305,9 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
     ref.listenManual<bool>(duressWipeProvider, (was, now) {
       if (now && was != true) unawaited(_duressWipe());
     });
+    // The home-screen widget's labels and its rule about the app lock. Built
+    // here so it listens from the first frame, not from the first map visit.
+    ref.read(homeWidgetSyncProvider);
     // Cold start via a notification tap: open that chat after first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       unawaited(_checkDeadMansSwitch());
@@ -507,6 +516,21 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
 
   /// Opens the chat for [chatId] — a pubkey-hex canonical id, or a `#channel`
   /// name. Resolves the display name from the KnownPeers roster for the header.
+  /// Where each home-screen widget button goes. Anything unknown — a widget
+  /// from a later build, say — just opens the app where it was.
+  void _openFromWidget(String action) {
+    switch (action) {
+      case 'radio':
+        unawaited(_router.push('/radio'));
+      case 'airdrop':
+        _openAirDrop();
+      case 'qr':
+        unawaited(_router.push('/qr/scan'));
+      case 'map':
+        _router.go('/map');
+    }
+  }
+
   void _openAirDrop() {
     ref.read(nearbyPageRequestProvider.notifier).state = kAirDropPage;
     _router.go('/peers');

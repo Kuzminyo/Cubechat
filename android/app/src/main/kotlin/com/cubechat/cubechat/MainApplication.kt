@@ -68,6 +68,10 @@ class MainApplication : Application() {
         CubechatAudioTrimPlugin(
             methodChannel = MethodChannel(messenger, "cubechat/audio_trim"),
         )
+        CubechatHomeWidgetPlugin(
+            context = applicationContext,
+            methodChannel = MethodChannel(messenger, "cubechat/home_widget"),
+        )
         CubechatTranscribePlugin(
             context = applicationContext,
             methodChannel = MethodChannel(messenger, "cubechat/transcribe"),

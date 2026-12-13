@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's card: the default theme's bgDeep (#06140D, the
+     launcher icon's backdrop too) a little translucent, so the wallpaper shows
+     at the edges the way the app's glass does. The radius matches what
+     Android 12+ clips every widget to. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#E606140D" />
+    <corners android:radius="22dp" />
+</shape>

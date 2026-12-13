@@ -52,6 +52,7 @@ import '../../area/presentation/area_map_overlay.dart';
 import '../../area/presentation/area_nearby_sheet.dart';
 import '../../area/presentation/area_notes_sheet.dart';
 import '../../area/presentation/area_read_here_sheet.dart';
+import '../../home_widget/data/home_widget_sync.dart';
 
 // Kept as a test seam. Older widget tests pass a flutter_map TileProvider here;
 // the production screen ignores it and mounts native Google Maps instead.
@@ -135,6 +136,10 @@ class _PeopleMapScreenState extends ConsumerState<PeopleMapScreen>
   LocationFailure? _failure;
   Timer? _refresh;
   Timer? _addressDebounce;
+
+  /// The home-screen widget's picture of this map, taken a moment after the
+  /// camera stops (see [_scheduleWidgetSnapshot]).
+  Timer? _widgetShot;
   bool _addressReading = false;
   bool _locating = false;
   bool _watching = false;
@@ -450,6 +455,7 @@ class _PeopleMapScreenState extends ConsumerState<PeopleMapScreen>
     AppLifecycle.instance.isWatchingMap = false;
     _refresh?.cancel();
     _addressDebounce?.cancel();
+    _widgetShot?.cancel();
     _googleMap?.dispose();
     _tileMap.dispose();
     super.dispose();
@@ -880,6 +886,7 @@ class _PeopleMapScreenState extends ConsumerState<PeopleMapScreen>
         // most expensive backdrop in the app, sixty times a second, and it is
         // what the phone was getting warm doing.
         UiActivity.instance.setScrolling(true);
+        _widgetShot?.cancel();
         // Deliberately no setState for the position itself: it arrives on
         // every frame of a drag, and the only things that care are the address
         // lookup (which runs when the camera stops) and the next camera move.
@@ -900,6 +907,7 @@ class _PeopleMapScreenState extends ConsumerState<PeopleMapScreen>
       onCameraIdle: () {
         UiActivity.instance.setScrolling(false);
         _scheduleAddressLookup(_cameraCentre);
+        _scheduleWidgetSnapshot();
         if (_cameraClusterZoom != _clusterZoom ||
             _cameraRotated != _rotated ||
             _cameraTilted != _tilted) {
@@ -911,6 +919,30 @@ class _PeopleMapScreenState extends ConsumerState<PeopleMapScreen>
         }
       },
     );
+  }
+
+  /// Photograph the map for the home-screen widget, if the widget wants one.
+  ///
+  /// Two seconds after the camera stops rather than at the stop: the tiles
+  /// for a new view are still arriving then, and a snapshot taken at once
+  /// caught half of them grey. A move inside the wait cancels it. Asked of
+  /// [HomeWidgetSync] first, so with the app lock on or a picture taken a
+  /// minute ago no snapshot is taken at all. The native map's own capture,
+  /// so the markers are in it and nothing is fetched to make it.
+  void _scheduleWidgetSnapshot() {
+    _widgetShot?.cancel();
+    if (!ref.read(homeWidgetSyncProvider).wantsMapSnapshot) return;
+    _widgetShot = Timer(const Duration(seconds: 2), () async {
+      final map = _googleMap;
+      if (!mounted || map == null) return;
+      final sync = ref.read(homeWidgetSyncProvider);
+      try {
+        final png = await map.takeSnapshot();
+        if (png != null) await sync.offerMapSnapshot(png);
+      } catch (e) {
+        DebugLog.instance.log('MAP', 'widget snapshot failed: $e');
+      }
+    });
   }
 
   /// The map on a computer, where Google's SDK has no build: the same

@@ -26,6 +26,8 @@ import UserNotifications
   /// The walkie-talkie speaker. Held for the life of the app so the engine it
   /// owns is not torn down under a message that is still playing.
   private var radioAudioPlugin: CubechatRadioAudioPlugin?
+  /// Where the home-screen widget's map and labels are left for it.
+  private var homeWidgetPlugin: CubechatHomeWidgetPlugin?
 
   /// Channel the background window is driven over. Must match
   /// `IosBackgroundRefresh` on the Dart side.
@@ -173,6 +175,7 @@ import UserNotifications
       cpuProbePlugin = CubechatCpuProbePlugin(messenger: messenger)
       pushPlugin = CubechatPushPlugin(messenger: messenger)
       radioAudioPlugin = CubechatRadioAudioPlugin(messenger: messenger)
+      homeWidgetPlugin = CubechatHomeWidgetPlugin(messenger: messenger)
       // Stage-0 radio probe: PushToTalk from a Bluetooth message
       // (Diagnostics -> radio probe). Kept in main at the owner's request.
       if #available(iOS 16.0, *) {

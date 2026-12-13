@@ -103,6 +103,12 @@ for the crypto.
   [Area chat](#area-chat--public-and-built-so-it-does-not-leak-place) for how
   it avoids giving away where you stand
 
+**Home-screen widget** (Android and iPhone)
+- The map as it was last on screen, with the time it was taken, and buttons
+  for the walkie-talkie, AirDrop, the QR scanner and the map. The picture is
+  the app's own snapshot of its map and never leaves the phone; with the app
+  lock on there is none, and every wipe removes it
+
 **Nearby and your own devices**
 - **AirDrop** — send files and contact cards to someone nearby, over
   Bluetooth or the local Wi-Fi with a key made for that one transfer; hold two

@@ -196,6 +196,25 @@ jobs:
           security cms -D -i "$DIR/cubechat-share.mobileprovision" \
             | plutil -extract Name raw -
 
+      # The home-screen widget (app.cubechat.widget), the same way — its
+      # profile is `cubechat Widget App Store` in ExportOptions.plist, with the
+      # App Group group.app.cubechat it reads the map picture from.
+      - name: Install the widget's provisioning profile
+        env:
+          PROFILE: ${{ secrets.IOS_WIDGET_PROVISION_PROFILE }}
+        run: |
+          set -e
+          if [ -z "$PROFILE" ]; then
+            echo "::error::IOS_WIDGET_PROVISION_PROFILE is empty — create the app.cubechat.widget profile (docs/superpowers/specs/2026-12-13-home-widget-design.md)"
+            exit 1
+          fi
+          DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$DIR"
+          echo "$PROFILE" | base64 --decode > "$DIR/cubechat-widget.mobileprovision"
+          echo "profile installed:"
+          security cms -D -i "$DIR/cubechat-widget.mobileprovision" \
+            | plutil -extract Name raw -
+
       - name: Build signed IPA
         run: flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
 
