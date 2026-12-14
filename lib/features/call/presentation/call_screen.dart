@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart'
     show MediaStream, RTCVideoRenderer, RTCVideoView, RTCVideoViewObjectFit;
 import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../../app/app_shell.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/util/debug_log.dart';
 import '../../../core/util/motion.dart';
@@ -54,7 +56,8 @@ final keepScreenOnProvider = Provider<Future<void> Function(bool on)>(
 /// time, mute and end — and the app underneath is usable again: chats open,
 /// messages send, and a tap on the island brings the call back. The rest of the
 /// app is told the island is there by a taller top inset, so every header moves
-/// down under it instead of hiding behind it.
+/// down under it instead of hiding behind it. A video call leaves its picture
+/// too, in a small window over the app that can be dragged to any corner.
 class CallHost extends ConsumerStatefulWidget {
   const CallHost({
     super.key,
@@ -144,6 +147,17 @@ class _CallHostState extends ConsumerState<CallHost>
   /// Put away into the island. Reset for every new call, so a call that was
   /// minimised does not make the next one start out of sight.
   bool _minimized = false;
+
+  /// Width over height of the picture in the window a put-away video call
+  /// leaves over the app; upright until its renderer knows.
+  double _awayAspect = 9 / 16;
+
+  void _noteAwayAspect(double aspect) {
+    if (mounted && (aspect - _awayAspect).abs() > 0.01) {
+      setState(() => _awayAspect = aspect);
+    }
+  }
+
   String? _shownPeer;
   CallPhase? _shownPhase;
 
@@ -264,6 +278,9 @@ class _CallHostState extends ConsumerState<CallHost>
 
     final showing = call.peerId != null;
     final island = showing && _minimized && call.active;
+    final pictureAway = island
+        ? call.remoteVideo ?? (call.cameraOn ? call.localVideo : null)
+        : null;
     final expanded = showing && !island && !(_minimized && !call.active);
     _holdBack(expanded);
     _moveSheet(expanded);
@@ -322,6 +339,40 @@ class _CallHostState extends ConsumerState<CallHost>
           child: CallIsland(
             call: call,
             onExpand: () => setState(() => _minimized = false),
+          ),
+        ),
+      // A video call put away keeps its picture in a window over the app, the
+      // way Telegram's does ("when it is minimised, like in Telegram",
+      // 2026-12-14): theirs, or ours while theirs is not coming. Dragged to
+      // any corner, a tap brings the call back. The island above it keeps
+      // mute and the red button, so the window carries none.
+      if (island && pictureAway != null)
+        Positioned.fill(
+          child: _FloatingPicture(
+            margins: EdgeInsets.fromLTRB(
+              12,
+              media.padding.top + CallIsland.reservedHeight + 8,
+              12,
+              AppShell.barTop(context) + 8,
+            ),
+            size: smallPictureSize(_awayAspect),
+            duration: AppMotion.entrance,
+            corner: Alignment.topRight,
+            onTap: () => setState(() => _minimized = false),
+            child: Semantics(
+              button: true,
+              label: call.name,
+              excludeSemantics: true,
+              child: _PictureFrame(
+                child: _VideoSurface(
+                  stream: pictureAway,
+                  mirror: identical(pictureAway, call.localVideo) &&
+                      !PlatformInfo.isMobile &&
+                      call.frontCamera,
+                  onAspect: _noteAwayAspect,
+                ),
+              ),
+            ),
           ),
         ),
       if (onScreen)
@@ -524,6 +575,198 @@ Size smallPictureSize(double aspect) {
   }
   const width = 104.0;
   return Size(width, (width / aspect).clamp(140.0, 200.0));
+}
+
+/// Where a picture let go of comes to rest: the corner of [travel] — the
+/// rectangle its top-left corner may sit in — that it was thrown towards.
+///
+/// Telegram's rule ("drag it round the screen like in Telegram", 2026-12-14):
+/// it goes where it was flung, not only where the finger lifted, so a flick
+/// across the screen lands on the far side. [velocity] is in points a second;
+/// it carries the picture on for [_flingCarry] before the nearest corner is
+/// taken.
+@visibleForTesting
+Alignment restingCorner({
+  required Rect travel,
+  required Offset origin,
+  required Offset velocity,
+}) {
+  final landed = origin + velocity * _flingCarry;
+  return Alignment(
+    landed.dx < travel.center.dx ? -1 : 1,
+    landed.dy < travel.center.dy ? -1 : 1,
+  );
+}
+
+/// How far a flick carries a picture, in seconds of its speed at release.
+const double _flingCarry = 0.15;
+
+/// The top-left of a picture resting in [corner] of [travel].
+Offset _cornerOrigin(Alignment corner, Rect travel) => Offset(
+      travel.left + (corner.x + 1) / 2 * travel.width,
+      travel.top + (corner.y + 1) / 2 * travel.height,
+    );
+
+/// A picture over the call or over the app, that a finger can pick up, carry
+/// anywhere and let go of — and that then flies to the nearest corner.
+///
+/// Fills its [Stack] slot but takes touches only on the picture: the rest of
+/// it is a [Stack] with nothing else in it, which no hit lands on, so what is
+/// underneath keeps working.
+///
+/// [margins] is how far from each edge it rests; a change to them — the
+/// buttons sailing away, say — moves it over [duration] to the same corner of
+/// the new room. Wherever it is dragged, it may cross them while held.
+class _FloatingPicture extends StatefulWidget {
+  const _FloatingPicture({
+    required this.margins,
+    required this.size,
+    required this.duration,
+    required this.onTap,
+    required this.child,
+    this.corner = Alignment.bottomRight,
+  });
+
+  final EdgeInsets margins;
+  final Size size;
+  final Duration duration;
+  final VoidCallback onTap;
+  final Widget child;
+
+  /// Where it starts.
+  final Alignment corner;
+
+  @override
+  State<_FloatingPicture> createState() => _FloatingPictureState();
+}
+
+class _FloatingPictureState extends State<_FloatingPicture> {
+  late Alignment _corner = widget.corner;
+
+  /// Its top-left while a finger holds it; null at rest.
+  Offset? _held;
+
+  /// Flying to a corner after a release, with its own curve and duration.
+  bool _flying = false;
+
+  Rect _travel = Rect.zero;
+  Size _area = Size.zero;
+
+  void _pick(DragStartDetails _) =>
+      setState(() => _held = _cornerOrigin(_corner, _travel));
+
+  void _carry(DragUpdateDetails details) {
+    final held = _held;
+    if (held == null) return;
+    final next = held + details.delta;
+    setState(() {
+      _held = Offset(
+        next.dx.clamp(0, math.max(0, _area.width - widget.size.width)),
+        next.dy.clamp(0, math.max(0, _area.height - widget.size.height)),
+      );
+    });
+  }
+
+  void _drop(DragEndDetails details) {
+    final held = _held;
+    if (held == null) return;
+    setState(() {
+      _corner = restingCorner(
+        travel: _travel,
+        origin: held,
+        velocity: details.velocity.pixelsPerSecond,
+      );
+      _held = null;
+      _flying = true;
+    });
+  }
+
+  void _cancel() {
+    if (_held == null) return;
+    setState(() {
+      _held = null;
+      _flying = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final m = widget.margins;
+          final size = widget.size;
+          _area = box.biggest;
+          _travel = Rect.fromLTRB(
+            m.left,
+            m.top,
+            math.max(m.left, _area.width - m.right - size.width),
+            math.max(m.top, _area.height - m.bottom - size.height),
+          );
+          final origin = _held ?? _cornerOrigin(_corner, _travel);
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                // Glued to the finger while held; a short overshoot into the
+                // corner after, the way Telegram's lands.
+                duration: _held != null
+                    ? Duration.zero
+                    : AppMotion.duration(
+                        context,
+                        _flying ? AppMotion.entrance : widget.duration,
+                      ),
+                curve: _flying ? AppMotion.pop : AppMotion.curve,
+                onEnd: () => _flying = false,
+                left: origin.dx,
+                top: origin.dy,
+                width: size.width,
+                height: size.height,
+                child: GestureDetector(
+                  onTap: widget.onTap,
+                  onPanStart: _pick,
+                  onPanUpdate: _carry,
+                  onPanEnd: _drop,
+                  onPanCancel: _cancel,
+                  child: AnimatedScale(
+                    // Lifted a little while held, so it reads as picked up.
+                    scale: _held != null && !AppMotion.reduced(context)
+                        ? 1.05
+                        : 1,
+                    duration: AppMotion.feedback,
+                    curve: AppMotion.curve,
+                    child: widget.child,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+}
+
+/// The rounded, hairlined frame both floating pictures share, fading in as it
+/// appears. It goes at once: fading it out would keep a renderer on a stream
+/// the camera has already let go of, for the sake of 200 ms.
+class _PictureFrame extends StatelessWidget {
+  const _PictureFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: AppMotion.duration(context, AppMotion.control),
+        builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.glass(0.22)),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: ColoredBox(color: Colors.black, child: child),
+          ),
+        ),
+      );
 }
 
 /// How far above the bottom of the screen the small picture sits: just over
@@ -1043,49 +1286,32 @@ class _CallScreenState extends ConsumerState<CallScreen> {
               ),
             ),
           ),
-          // The second picture, small, in the bottom corner over the buttons
-          // — where Telegram keeps it (screenshots, 2026-11-09) — following
-          // them down when they go. A front camera is mirrored, the way a
-          // face is used to seeing itself — on a phone by the frames
-          // themselves (see mirrorHere). A tap swaps it with the big one.
+          // The second picture, small, starting in the bottom corner over the
+          // buttons — where Telegram keeps it (screenshots, 2026-11-09) — and
+          // carried to any corner by a finger (2026-12-14). The bottom ones
+          // follow the buttons down when they go, the top ones the header up.
+          // A front camera is mirrored, the way a face is used to seeing
+          // itself — on a phone by the frames themselves (see mirrorHere). A
+          // tap swaps it with the big one.
           if (small != null)
-            AnimatedPositioned(
-              duration: AppMotion.duration(
-                context,
-                _controlsHidden ? AppMotion.expand : AppMotion.entrance,
-              ),
-              curve: AppMotion.curve,
-              bottom: smallBottom,
-              right: 16,
-              width: smallSize.width,
-              height: smallSize.height,
-              // Fades in, and goes at once: fading it out would keep a
-              // renderer on a stream the camera has already let go of, for
-              // the sake of 200 ms.
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: AppMotion.duration(context, AppMotion.control),
-                builder: (_, opacity, child) =>
-                    Opacity(opacity: opacity, child: child),
-                child: GestureDetector(
-                  onTap: () => setState(() => _swapped = !_swapped),
-                  child: DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.glass(0.22)),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: ColoredBox(
-                        color: Colors.black,
-                        child: _VideoSurface(
-                          stream: small,
-                          mirror: mirrorSmall,
-                          onAspect: _noteSmallAspect,
-                        ),
-                      ),
-                    ),
+            Positioned.fill(
+              child: _FloatingPicture(
+                margins: EdgeInsets.fromLTRB(
+                  16,
+                  MediaQuery.paddingOf(context).top +
+                      (_controlsHidden ? 16 : 8 + 48 + 8),
+                  16,
+                  smallBottom,
+                ),
+                size: smallSize,
+                duration:
+                    _controlsHidden ? AppMotion.expand : AppMotion.entrance,
+                onTap: () => setState(() => _swapped = !_swapped),
+                child: _PictureFrame(
+                  child: _VideoSurface(
+                    stream: small,
+                    mirror: mirrorSmall,
+                    onAspect: _noteSmallAspect,
                   ),
                 ),
               ),

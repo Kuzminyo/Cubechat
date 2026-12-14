@@ -546,6 +546,43 @@ void main() {
       expect(at(hidden: true), 50);
       expect(at(notices: 2, hidden: true), 50, reason: 'the pills went too');
     });
+
+    group('let go of after a drag', () {
+      const travel = Rect.fromLTRB(16, 100, 260, 600);
+
+      test('rests in the corner nearest where the finger lifted', () {
+        Alignment at(Offset origin) => restingCorner(
+              travel: travel,
+              origin: origin,
+              velocity: Offset.zero,
+            );
+        expect(at(const Offset(20, 120)), Alignment.topLeft);
+        expect(at(const Offset(250, 120)), Alignment.topRight);
+        expect(at(const Offset(20, 580)), Alignment.bottomLeft);
+        expect(at(const Offset(250, 580)), Alignment.bottomRight);
+      });
+
+      test('goes where it was flung, not only where it was dropped', () {
+        expect(
+          restingCorner(
+            travel: travel,
+            origin: const Offset(250, 580),
+            velocity: const Offset(-2000, -3000),
+          ),
+          Alignment.topLeft,
+          reason: 'a flick up and left from the bottom right corner',
+        );
+        expect(
+          restingCorner(
+            travel: travel,
+            origin: const Offset(250, 580),
+            velocity: const Offset(-100, -100),
+          ),
+          Alignment.bottomRight,
+          reason: 'a slow drift stays put',
+        );
+      });
+    });
   });
 
   group('the ring round the face', () {
