@@ -68,6 +68,10 @@ abstract interface class ReadMarkers {
 
   DateTime? lastReadAt(String chatId);
 
+  /// [wireId] was written before [lastReadAt] and arrived after it, and the
+  /// chat has not been opened since — so the marker alone would call it read.
+  bool isLateUnread(String chatId, String wireId);
+
   Future<void> forget(String chatId);
 }
 

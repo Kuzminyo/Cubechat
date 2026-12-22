@@ -1532,6 +1532,10 @@ class _ConversationViewState extends ConsumerState<_ConversationView> {
   /// way it does in every messenger, instead of vanishing on arrival.
   DateTime? _readAtOpen;
 
+  /// And the messages that were unread behind that marker, having arrived
+  /// late. Taken at the same moment, for the same reason.
+  Set<String> _lateAtOpen = const <String>{};
+
   /// The first message that arrived since [_readAtOpen], decided once, when
   /// the history is first there to look at. The line is drawn above it and
   /// the chat opens on it.
@@ -1541,7 +1545,11 @@ class _ConversationViewState extends ConsumerState<_ConversationView> {
   void _decideUnread() {
     if (_unreadDecided || widget.messages.isEmpty) return;
     _unreadDecided = true;
-    _unreadFromId = firstUnreadMessageId(widget.messages, _readAtOpen);
+    _unreadFromId = firstUnreadMessageId(
+      widget.messages,
+      _readAtOpen,
+      late: _lateAtOpen,
+    );
     // One line per chat open, to read from Diagnostics when the line does
     // not show: what the marker was, what the history held, what was picked.
     final inbound = widget.messages.where((m) => !m.isMine).toList();
@@ -1743,6 +1751,9 @@ class _ConversationViewState extends ConsumerState<_ConversationView> {
         .addPostFrameCallback((_) => _buildBeyondScreenOnArrival());
     // Before the chat screen's first frame marks this conversation read.
     _readAtOpen = ref.read(readMarkersControllerProvider)[widget.chatId];
+    _lateAtOpen = ref
+        .read(readMarkersControllerProvider.notifier)
+        .lateUnreadIds(widget.chatId);
     _decideUnread();
     _scroll.addListener(_onScrollChanged);
     // Start with nothing marked. The query provider outlives this screen, so a

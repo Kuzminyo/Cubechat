@@ -203,8 +203,8 @@ class _AppSyncTarget implements DeviceSyncTarget {
       _messages.append(chatId, message);
 
   @override
-  void editMine(String chatId, String wireId, String text) =>
-      _messages.editMine(chatId, wireId, text);
+  void editMine(String chatId, String wireId, String text, DateTime at) =>
+      _messages.editMine(chatId, wireId, text, at: at);
 
   @override
   void deleteMine(String chatId, String wireId) =>
@@ -237,7 +237,9 @@ class _AppSyncTarget implements DeviceSyncTarget {
 
   @override
   Future<void> markRead(String chatId, DateTime at) =>
-      _ref.read(readMarkersControllerProvider.notifier).markRead(chatId, at: at);
+      _ref
+          .read(readMarkersControllerProvider.notifier)
+          .markRead(chatId, at: at, elsewhere: true);
 
   @override
   SyncedContact? contactFor(String chatId) {

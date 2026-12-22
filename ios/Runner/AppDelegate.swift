@@ -185,6 +185,7 @@ import UserNotifications
           .setMethodCallHandler { _, result in result("unsupported: iOS < 16") }
       }
       CubechatCallKit.shared.attach(messenger: messenger)
+      CubechatCallPictureInPicture.shared.attach(messenger: messenger)
       refreshChannel = FlutterMethodChannel(
         name: AppDelegate.refreshChannelName,
         binaryMessenger: messenger

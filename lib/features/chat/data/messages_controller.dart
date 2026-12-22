@@ -8,11 +8,13 @@ import '../../../core/transport/ports/conversations.dart';
 import '../../../core/util/debug_log.dart';
 import '../../../core/util/frame_stats.dart';
 import '../../../core/util/media_storage.dart';
+import '../../chats/data/read_markers_controller.dart';
 import '../../chats/data/saved_messages.dart';
 import '../models/message.dart';
 import 'chat_summary.dart';
 import 'message_store.dart';
 import 'message_visibility.dart';
+import 'withdrawn_messages.dart';
 
 /// Per-peer message store, keyed by the canonical chat id (the peer's
 /// pubkeyHex once the handshake has authenticated them).
@@ -53,6 +55,17 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
   /// recording a tick or a reaction no longer grows with the length of the
   /// conversation it lands in — see [MessageStore].
   final MessageStore _store = MessageStore(encode: _encode, decode: _decode);
+
+  /// What was deleted and must not come back — see [WithdrawnMessages].
+  final WithdrawnMessages _withdrawn = WithdrawnMessages();
+
+  /// Edits that arrived before the text they rewrite, which is the order a
+  /// relay hands a backlog over in. Memory only: the text is in the same
+  /// backlog, seconds behind.
+  final Map<String, ({String text, DateTime at, String? proof})> _heldEdits =
+      {};
+  static const int _maxHeldEdits = 256;
+
   Future<void>? _loading;
 
   /// Completes once the persisted history has been merged into [state]. The app
@@ -112,6 +125,11 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
   }
 
   Future<void> _loadFromDisk() async {
+    try {
+      await _withdrawn.load();
+    } catch (e) {
+      debugPrint('Withdrawn messages load failed: $e');
+    }
     try {
       // Buckets filed under a BLE address, from before conversations were
       // stored by pubkey alone, are dropped on the way in — Android rotates
@@ -205,11 +223,41 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
   /// chat a second time. The wireId (hex of the 16-byte transport msgId, or the
   /// media id for an assembled photo/voice note) is stable across all of those
   /// paths and restarts, so it is the key that has to gate the insert.
-  bool append(String peerId, Message msg) {
+  ///
+  /// A message that was deleted is refused as well: see [WithdrawnMessages].
+  bool append(String peerId, Message message) {
+    var msg = message;
     final current = state[peerId] ?? const <Message>[];
     final wireId = msg.wireId;
-    if (wireId != null && current.any((m) => m.wireId == wireId)) return false;
-    final next = [...current, msg];
+    if (wireId != null) {
+      if (current.any((m) => m.wireId == wireId)) return false;
+      if (_withdrawn.refuses(peerId, msg)) {
+        DebugLog.instance
+            .log('CHAT', 'refused ${_shortWire(wireId)}: it was deleted');
+        return false;
+      }
+      if (msg.kind == MessageKind.text) {
+        final edit = _heldEdits.remove(
+          _editKey(peerId, wireId, mine: msg.isMine, authorId: msg.authorId),
+        );
+        if (edit != null) {
+          msg = msg.copyWith(
+            text: edit.text,
+            editedAt: edit.at,
+            signedProof: edit.proof,
+          );
+        }
+      }
+    }
+    final next = [...current]
+      ..insert(placeFor(current, msg, now: DateTime.now()), msg);
+    // Before it is published: a chat that is open answers the change by
+    // marking everything read, this message included.
+    if (!msg.isMine && wireId != null && !isMapBeaconMessage(msg)) {
+      ref
+          .read(readMarkersControllerProvider.notifier)
+          .noteArrival(peerId, wireId, msg.sentAt);
+    }
     // Counted so a slow frame can say whether the message store was publishing
     // during it. Every append replaces the whole map, and every watcher — the
     // chat, the list, contacts, all mounted at once by the tab shell — rebuilds
@@ -221,6 +269,40 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     _persist(peerId, next);
     _notePresence(peerId, msg);
     return true;
+  }
+
+  /// Mail this old waited somewhere on the way, so its place in the
+  /// conversation is the moment it was written. Younger than this it goes to
+  /// the end whatever its clock says: two phones disagree by minutes, and a
+  /// reply must not appear above what it answers.
+  static const Duration _waitedOnTheWay = Duration(minutes: 10);
+
+  /// Where [msg] goes in [current].
+  ///
+  /// It was always the end. A relay hands a backlog over newest first, so a
+  /// day's conversation read backwards with its oldest line as the chat's
+  /// preview — from 2026-12-16, when mail older than two hours started
+  /// arriving at all, for up to two weeks of it.
+  ///
+  /// Messages by the same person are compared at any age: that is one clock,
+  /// and it agrees with itself.
+  @visibleForTesting
+  static int placeFor(
+    List<Message> current,
+    Message msg, {
+    required DateTime now,
+  }) {
+    final waited = now.difference(msg.sentAt) > _waitedOnTheWay;
+    var at = current.length;
+    while (at > 0) {
+      final before = current[at - 1];
+      if (!before.sentAt.isAfter(msg.sentAt)) break;
+      final sameClock =
+          before.isMine == msg.isMine && before.authorId == msg.authorId;
+      if (!waited && !sameClock) break;
+      at--;
+    }
+    return at;
   }
 
   /// A message from somebody is evidence they were in the app when they wrote
@@ -491,6 +573,7 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     if (current == null) return;
     final next = current.where((m) => m.id != messageId).toList();
     if (next.length == current.length) return;
+    _noteGone(peerId, current.where((m) => m.id == messageId));
     state = {...state, peerId: next};
     _persist(peerId, next);
     // Said out loud, because until now deleting left no trace at all.
@@ -509,6 +592,23 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     );
   }
 
+  /// [messages] are leaving [chatId]: they must not be delivered into it
+  /// again, or go on being counted as unread.
+  void _noteGone(String chatId, Iterable<Message> messages) {
+    final gone = messages.toList(growable: false);
+    if (gone.isEmpty) return;
+    _withdrawn.noteGone(gone);
+    ref.read(readMarkersControllerProvider.notifier).forgetMessages(chatId, [
+      for (final m in gone)
+        if (m.wireId case final wireId?) wireId,
+    ]);
+  }
+
+  static Iterable<Message> _missingFrom(List<Message> kept, List<Message> all) {
+    final ids = {for (final m in kept) m.id};
+    return all.where((m) => !ids.contains(m.id));
+  }
+
   /// Undo a local hide at its original place, without replaying it as a new
   /// arrival or moving an old message to the bottom of the conversation.
   void restoreLocal(String peerId, Message message, int index) {
@@ -518,6 +618,7 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
         (message.wireId != null && m.wireId == message.wireId))) {
       return;
     }
+    _withdrawn.forget(message.wireId);
     final next = [...current]..insert(index.clamp(0, current.length), message);
     state = {...state, peerId: next};
     _persist(peerId, next);
@@ -534,6 +635,7 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     if (current == null) return;
     final next = current.where((m) => !messageIds.contains(m.id)).toList();
     if (next.length == current.length) return;
+    _noteGone(peerId, current.where((m) => messageIds.contains(m.id)));
     state = {...state, peerId: next};
     _persist(peerId, next);
     DebugLog.instance.log(
@@ -568,13 +670,18 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     required bool mine,
     required String? authorId,
   }) {
-    final current = state[peerId];
-    if (current == null) return false;
+    final current = state[peerId] ?? const <Message>[];
     final idx = current.indexWhere((m) =>
         m.wireId == wireId &&
         m.isMine == mine &&
         (authorId == null || m.authorId == authorId));
     if (idx == -1) {
+      // It may be on its way behind this. Noted only under an id that will
+      // still mean this conversation when it lands.
+      if (_isDurableChatId(peerId) &&
+          !current.any((m) => m.wireId == wireId)) {
+        _withdrawn.noteAwaited(peerId, wireId, mine: mine, authorId: authorId);
+      }
       DebugLog.instance.log(
         'CHAT',
         'delete for everyone: no ${mine ? "message of ours" : "message of "
@@ -582,6 +689,7 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
       );
       return false;
     }
+    _noteGone(peerId, [current[idx]]);
     final next = [...current]..removeAt(idx);
     state = {...state, peerId: next};
     _persist(peerId, next);
@@ -600,19 +708,40 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
   /// Rewrite the text of one of *our own* messages. Returns false when the
   /// target isn't there, isn't ours, isn't text, or the text is unchanged —
   /// callers use that to decide whether anything needs to go on the wire.
-  bool editMine(String peerId, String targetWireId, String text) =>
-      _applyEdit(peerId, targetWireId, text, mine: true, authorId: null);
+  ///
+  /// [at] is when another device of this account made the edit. Null is here
+  /// and now.
+  bool editMine(
+    String peerId,
+    String targetWireId,
+    String text, {
+    DateTime? at,
+  }) =>
+      _applyEdit(
+        peerId,
+        targetWireId,
+        text,
+        mine: true,
+        authorId: null,
+        at: at,
+      );
 
   /// Apply an inbound edit. The author check is the whole point: [authorId] is
   /// the sender's signing-key fingerprint for channel messages, and for a 1:1
   /// chat "not mine" already pins the sender. Without it any peer on the mesh
   /// could rewrite words we put on screen.
+  ///
+  /// [at] is when they wrote it, and an edit older than the one on screen is
+  /// refused. That is what lets one arrive hours late (see
+  /// `MessagingService.survivesReplayWindow`) without a replayed copy putting
+  /// back words they have since replaced.
   bool editFromPeer(
     String peerId,
     String targetWireId,
     String text, {
     String? authorId,
     String? signedProof,
+    DateTime? at,
   }) =>
       _applyEdit(
         peerId,
@@ -621,7 +750,32 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
         mine: false,
         authorId: authorId,
         signedProof: signedProof,
+        at: at,
       );
+
+  static String _editKey(
+    String chatId,
+    String wireId, {
+    required bool mine,
+    required String? authorId,
+  }) =>
+      '${mine ? 'me' : authorId ?? ''}|$wireId|$chatId';
+
+  /// Keep an edit whose message is not here yet. The newest one wins.
+  void _holdEdit(
+    String key,
+    String text, {
+    required DateTime at,
+    required String? proof,
+  }) {
+    final held = _heldEdits[key];
+    if (held != null && at.isBefore(held.at)) return;
+    _heldEdits.remove(key);
+    _heldEdits[key] = (text: text, at: at, proof: proof);
+    if (_heldEdits.length > _maxHeldEdits) {
+      _heldEdits.remove(_heldEdits.keys.first);
+    }
+  }
 
   bool _applyEdit(
     String peerId,
@@ -630,17 +784,35 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     required bool mine,
     required String? authorId,
     String? signedProof,
+    DateTime? at,
   }) {
-    final current = state[peerId];
-    if (current == null || text.isEmpty) return false;
+    if (text.isEmpty) return false;
+    final current = state[peerId] ?? const <Message>[];
     final idx = current.indexWhere((m) => m.wireId == targetWireId);
-    if (idx == -1) return false;
+    if (idx == -1) {
+      // Only one that says when it was made can wait: the others are about a
+      // message on this screen.
+      if (at != null && _isDurableChatId(peerId)) {
+        _holdEdit(
+          _editKey(peerId, targetWireId, mine: mine, authorId: authorId),
+          text,
+          at: at,
+          proof: signedProof,
+        );
+      }
+      return false;
+    }
     final m = current[idx];
     if (m.isMine != mine) return false;
     if (m.kind != MessageKind.text) return false;
     // Channel messages carry their author; an edit must come from them.
     if (authorId != null && m.authorId != authorId) return false;
-    if (m.text == text) return false;
+    final last = m.editedAt;
+    if (at != null && last != null && at.isBefore(last)) return false;
+    // The same words. An edit made later is still recorded, by its time alone:
+    // "a", then "b", then "a" again, handed over newest first, would otherwise
+    // end on "b".
+    if (m.text == text && (at == null || at == last)) return false;
 
     final list = [...current]..[idx] =
         // The edit's own signature replaces the original's, so a report on
@@ -649,7 +821,7 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
         // server says so when the quote differs.
         m.copyWith(
           text: text,
-          editedAt: DateTime.now(),
+          editedAt: at ?? DateTime.now(),
           signedProof: signedProof,
         );
     state = {...state, peerId: list};
@@ -890,6 +1062,9 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
       if (kept.length != entry.value.length) touched[entry.key] = kept;
     }
     if (touched.isEmpty) return;
+    for (final entry in touched.entries) {
+      _noteGone(entry.key, _missingFrom(entry.value, state[entry.key]!));
+    }
     state = {...state, ...touched};
     for (final entry in touched.entries) {
       _persist(entry.key, entry.value);
@@ -961,8 +1136,10 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     _persistTimer?.cancel();
     _persistTimer = null;
     _dirty.clear();
+    _heldEdits.clear();
     state = <String, List<Message>>{};
     await _store.clear();
+    await _withdrawn.clear();
   }
 
   /// Remove messages older than [cutoff] from one conversation.
@@ -991,6 +1168,7 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
         .toList();
     final removed = current.length - next.length;
     if (removed == 0) return 0;
+    _noteGone(chatId, _missingFrom(next, current));
     if (next.isEmpty) {
       state = {...state}..remove(chatId);
       // Same reasoning as clearAll: drop the pending snapshot rather than let
@@ -1031,6 +1209,7 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
         existing.where((m) => m.sentAt.isAfter(upTo)).toList(growable: false);
     if (kept.length == existing.length) return;
     if (kept.isEmpty) return clearForChat(chatId);
+    _noteGone(chatId, _missingFrom(kept, existing));
     state = {...state, chatId: kept};
     _persist(chatId, kept);
   }
@@ -1055,8 +1234,11 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     _persist(to, merged);
   }
 
-  Future<void> clearForChat(String chatId) async {
-    if (!state.containsKey(chatId)) return;
+  @override
+  Future<void> clearForChat(String chatId, {bool leaving = false}) async {
+    final going = state[chatId];
+    if (going == null) return;
+    if (!leaving) _noteGone(chatId, going);
     state = {...state}..remove(chatId);
     // A pending snapshot of this chat would land after the delete and undo it.
     _dirty.remove(chatId);

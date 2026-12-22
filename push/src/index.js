@@ -27,7 +27,7 @@ import WebSocket from 'ws';
 const FRAME_KIND = 1059;
 /// What `/health` reports, so a deployment can be identified rather than
 /// assumed. Bump it in the same commit as any change to this file.
-const VERSION = '2026-11-04-author-proof';
+const VERSION = '2026-12-22-bad-tags';
 
 const RECIPIENT_TAG = 'p';
 
@@ -229,7 +229,11 @@ function verifyEvent(event) {
     typeof event?.sig !== 'string' ||
     typeof event?.content !== 'string' ||
     typeof event?.created_at !== 'number' ||
-    !Array.isArray(event?.tags)
+    !Array.isArray(event?.tags) ||
+    // NIP-01: a tag is an array of strings. Everything downstream reads
+    // `tag[0]`, and `tags: [null]`, validly signed by any fresh key, used to
+    // throw there and take the whole process down (found 2026-12-22).
+    !event.tags.every((tag) => Array.isArray(tag) && tag.every((v) => typeof v === 'string'))
   ) {
     return false;
   }
@@ -265,7 +269,7 @@ export function difficulty(idHex) {
 /// either vendor changes one, silently and in production.
 function platformOf(event) {
   for (const tag of event.tags ?? []) {
-    if (tag[0] !== 'platform' || typeof tag[1] !== 'string') continue;
+    if (!Array.isArray(tag) || tag[0] !== 'platform' || typeof tag[1] !== 'string') continue;
     const value = tag[1].trim().toLowerCase();
     if (value === 'android' || value === 'ios') return value;
   }
@@ -1243,7 +1247,18 @@ function readBody(request, limit = 8 * 1024) {
 /// The routes that verify a signature before anything else can refuse them.
 const SIGNED_ROUTES = new Set(['/register', '/turn', '/report']);
 
-export const server = createServer(async (request, response) => {
+/// The last stop for anything a route throws. An async handler's rejection is
+/// unhandled, and Node ends the process for one: a single bad request then
+/// stopped pushes and TURN logins for everybody until systemd came round.
+export const server = createServer((request, response) => {
+  handleRequest(request, response).catch((error) => {
+    log('http', `${request.method} ${request.url} failed: ${error?.stack ?? error}`);
+    if (response.headersSent) return response.destroy();
+    return json(response, 400, { ok: false, reason: 'request' });
+  });
+});
+
+async function handleRequest(request, response) {
   // Every other limit here sits *behind* a Schnorr verification, which is the
   // most expensive thing this process does per request — so without this a
   // flood of junk was answered one signature check at a time, the limits
@@ -1347,7 +1362,7 @@ export const server = createServer(async (request, response) => {
     return json(response, result.status, result.body);
   }
   return json(response, 404, { ok: false });
-});
+}
 
 function json(response, status, body) {
   const text = JSON.stringify(body);

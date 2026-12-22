@@ -391,17 +391,23 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
     if (!mounted) return;
     final messages = ref.read(messagesControllerProvider);
     final markers = ref.read(readMarkersControllerProvider);
+    final reads = ref.read(readMarkersControllerProvider.notifier);
     final summaries = ref.read(messagesControllerProvider.notifier).summaries;
     var total = 0;
     for (final entry in messages.entries) {
-      total += unreadMessageCount(entry.value, markers[entry.key]);
+      total += unreadMessageCount(
+        entry.value,
+        markers[entry.key],
+        late: reads.lateUnreadIds(entry.key),
+      );
     }
     // Conversations whose history has not been read off disk yet still have a
     // summary, and the tile counts from it — so the badge must too, or it
     // undercounts for the first moments of every launch.
     for (final entry in summaries.entries) {
       if (messages.containsKey(entry.key)) continue;
-      total += entry.value.unreadAfter(markers[entry.key]);
+      total += entry.value.unreadAfter(markers[entry.key]) +
+          reads.lateUnreadIds(entry.key).length;
     }
     unawaited(NotificationService.instance.setUnreadTotal(total));
   }
@@ -591,6 +597,9 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
   }
 
   void _openChat(String chatId) {
+    // A call on the screen, or about to come back to it from the phone's small
+    // window, would cover what was just asked for.
+    ref.read(chatOpenedSignalProvider).fire();
     // The AirDrop request banner uses this thread key — it is a page, not a
     // conversation.
     if (chatId == kAirDropNotificationThread) {
@@ -1074,6 +1083,9 @@ class _CubechatAppState extends ConsumerState<CubechatApp>
                     onOpenChat: (chatId, _) => _openChat(chatId),
                     child: CallHost(
                       backButtonDispatcher: _router.backButtonDispatcher,
+                      onAppLeft: () => ref
+                          .read(appLockControllerProvider.notifier)
+                          .noteLeft(),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [

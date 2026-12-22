@@ -105,6 +105,60 @@ void main() {
     ]);
   });
 
+  Future<List<String>> reread() async {
+    final back = await newStore().load(isDurableChatId: (_) => true);
+    return [for (final m in back[chatId]!) m.id];
+  }
+
+  test('a message put between two others is still there after a restart',
+      () async {
+    final store = newStore();
+    await store.load(isDurableChatId: (_) => true);
+    final a = msg('a', 'a'), d = msg('d', 'd');
+    await store.write(chatId, [a, d]);
+    final before = Map.of((await recordsBox()).toMap());
+
+    final b = msg('b', 'b'), c = msg('c', 'c'), first = msg('0', '0');
+    await store.write(chatId, [first, a, b, c, d]);
+    expect(await reread(), ['0', 'a', 'b', 'c', 'd']);
+    // The neighbours were not rewritten to make room.
+    final after = (await recordsBox()).toMap();
+    for (final key in before.keys) {
+      expect(after[key], before[key]);
+    }
+
+    // And from a store that read those places back.
+    final again = newStore();
+    final loaded = (await again.load(isDurableChatId: (_) => true))[chatId]!;
+    again.adopt(chatId, loaded);
+    final x = msg('x', 'x'), last = msg('z', 'z');
+    await again.write(chatId, [...loaded.take(3), x, ...loaded.skip(3), last]);
+    expect(await reread(), ['0', 'a', 'b', 'x', 'c', 'd', 'z']);
+  });
+
+  test('a gap filled over and over does not lose the order', () async {
+    final store = newStore();
+    await store.load(isDurableChatId: (_) => true);
+    var list = [msg('first', '1'), msg('last', '2')];
+    await store.write(chatId, list);
+    for (var i = 0; i < 60; i++) {
+      list = [list.first, msg('m$i', '$i'), ...list.skip(1)];
+      await store.write(chatId, list);
+    }
+    expect(await reread(), [for (final m in list) m.id]);
+  });
+
+  test('an edit of a message filed between two others keeps its place',
+      () async {
+    final store = newStore();
+    await store.load(isDurableChatId: (_) => true);
+    final a = msg('a', 'a'), b = msg('b', 'b'), c = msg('c', 'c');
+    await store.write(chatId, [a, c]);
+    await store.write(chatId, [a, b, c]);
+    await store.write(chatId, [a, b.copyWith(text: 'B'), c]);
+    expect(await reread(), ['a', 'b', 'c']);
+  });
+
   test('changing one message writes one record, not the conversation',
       () async {
     final store = newStore();

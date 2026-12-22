@@ -34,6 +34,21 @@ void main() {
         'e');
   });
 
+  test('one written before the marker that arrived after it is new', () {
+    final late = Message(
+      id: 'late',
+      chatId: 'c',
+      text: 'late',
+      sentAt: DateTime(2026, 9, 30, 12, 2, 30),
+      isMine: false,
+      wireId: 'w-late',
+    );
+    final withLate = [...history.take(2), late, ...history.skip(2)];
+    final marker = DateTime(2026, 9, 30, 12, 6);
+    expect(firstUnreadMessageId(withLate, marker), isNull);
+    expect(firstUnreadMessageId(withLate, marker, late: {'w-late'}), 'late');
+  });
+
   test('nothing new, or never opened: no line', () {
     expect(firstUnreadMessageId(history, DateTime(2026, 9, 30, 12, 6)), isNull);
     // A chat never opened has no "since"; a line above the whole history says

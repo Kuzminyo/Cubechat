@@ -34,7 +34,7 @@ class _Target implements DeviceSyncTarget {
   }
 
   @override
-  void editMine(String chatId, String wireId, String text) =>
+  void editMine(String chatId, String wireId, String text, DateTime at) =>
       edits.add('$chatId $wireId $text');
 
   @override

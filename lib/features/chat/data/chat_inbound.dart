@@ -536,6 +536,7 @@ class ChatInbound implements InboundModule {
         target,
         edit.text,
         signedProof: signedProof,
+        at: ctx.stamp,
       );
     }
   }
@@ -737,6 +738,7 @@ class ChatInbound implements InboundModule {
           TransportEnvelope.hashHex(edit.targetMsgId),
           edit.text,
           authorId: ctx.authorId,
+          at: ctx.stamp,
         );
   }
 

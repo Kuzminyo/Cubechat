@@ -278,6 +278,10 @@ filed under.
 
 **Replay & dedup.** Signed timestamps + a 1-hour replay window; a dedup cache
 keyed on `(originPubkeyHash, msgId)` drops loops and reflections across the mesh.
+Messages, edits and deletes are let in past the hour, because a relay holds them
+for days. Each has its own defence: the store keeps a message once by its id and
+remembers for 17 days the ids it deleted, an edit applies only if it is newer
+than the one on screen, and a frame older than 15 days is not recognised at all.
 
 ### Rotating peer IDs, and the announcement that has to change with them
 
@@ -294,9 +298,10 @@ epoch             = unix_millis ~/ 1h
 Still deterministic, so anyone holding the peer's public key recomputes it with
 no negotiation and no state — which is what lets a recipient recognise its own
 mail. But it is only stable for an hour. Receivers accept the previous, current
-and next epoch (`PeerId.activeEpochs`): a frame held in store-and-forward, or
-sat in a relay backlog, arrives bearing the epoch it was minted in, and phones
-are not NTP-synced. The store-and-forward buffer drains *all* of a peer's live
+and next epoch (`PeerId.activeEpochs`): a frame held in store-and-forward
+arrives bearing the epoch it was minted in, and phones are not NTP-synced. Mail
+off a relay may have waited days, so it is also matched against the hours around
+the send time on its event (`PeerId.epochsFor`). The store-and-forward buffer drains *all* of a peer's live
 ids for the same reason — draining only the current one would strand exactly the
 mail that waited longest. The pre-rotation fixed hash is still accepted on
 receive so a staggered rollout survives; nothing mints it any more.

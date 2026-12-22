@@ -22,6 +22,32 @@ import '../../../core/transport/ports/room_extras.dart';
 class ReadMarkersController extends Notifier<Map<String, DateTime>>
     implements ReadMarkers {
   static const _key = 'read_markers';
+  static const _lateKey = 'read_late';
+  static const _elsewhereKey = 'read_elsewhere';
+
+  /// Unread messages the marker would call read: chat, to wire id, to when it
+  /// was written.
+  ///
+  /// The marker is a moment and a message is placed by its *sender's* clock, so
+  /// mail that waited on a relay lands behind a marker that has already moved
+  /// on. Write a reply with no internet at 15:00 and everything they had sent
+  /// before it, arriving at 15:05, had no badge — and the next receipt sweep
+  /// told them it had been read (found 2026-12-22).
+  ///
+  /// The marker keeps its meaning, because this account's other devices are
+  /// told it and agree on it. These are the exceptions, and the two never count
+  /// a message twice: an entry is made only at or before the marker, which only
+  /// moves forward.
+  final Map<String, Map<String, DateTime>> _late = {};
+
+  /// How far each chat was read on another device of this account. What it
+  /// covers was seen there, so arriving here late does not make it unread.
+  final Map<String, DateTime> _elsewhere = {};
+
+  /// Arrivals from before the box was open, when there is no marker to compare
+  /// them with yet: a backlog lands about a second after launch, which is when
+  /// the boxes are still opening. Null once it is open.
+  List<({String chatId, String wireId, DateTime sentAt})>? _early;
 
   Box<dynamic>? _box;
 
@@ -29,6 +55,9 @@ class ReadMarkersController extends Notifier<Map<String, DateTime>>
 
   @override
   Map<String, DateTime> build() {
+    _late.clear();
+    _elsewhere.clear();
+    _early = [];
     _loading = _load();
     return const <String, DateTime>{};
   }
@@ -54,6 +83,21 @@ class ReadMarkersController extends Notifier<Map<String, DateTime>>
       final box =
           await hiveCipherProvider.openEncryptedBox<dynamic>(HiveBoxes.settings);
       _box = box;
+      // Under anything noted while the box was opening, as the markers are.
+      final elsewhere = box.get(_elsewhereKey);
+      if (elsewhere is Map) {
+        _datesIn(elsewhere)
+            .forEach((chat, at) => _elsewhere.putIfAbsent(chat, () => at));
+      }
+      final late = box.get(_lateKey);
+      if (late is Map) {
+        for (final e in late.entries) {
+          final key = e.key;
+          final value = e.value;
+          if (key is! String || value is! Map) continue;
+          _late[key] = {..._datesIn(value), ...?_late[key]};
+        }
+      }
       final raw = box.get(_key);
       if (raw is Map) {
         final loaded = <String, DateTime>{};
@@ -69,15 +113,112 @@ class ReadMarkersController extends Notifier<Map<String, DateTime>>
     } catch (e) {
       debugPrint('ReadMarkersController load failed: $e');
     }
+    final early = _early ?? const [];
+    _early = null;
+    for (final a in early) {
+      noteArrival(a.chatId, a.wireId, a.sentAt);
+    }
+  }
+
+  static Map<String, DateTime> _datesIn(Map<dynamic, dynamic> raw) {
+    final out = <String, DateTime>{};
+    raw.forEach((dynamic k, dynamic v) {
+      final at = v is String ? DateTime.tryParse(v) : null;
+      if (k is String && at != null) out[k] = at;
+    });
+    return out;
   }
 
   DateTime? lastReadAt(String chatId) => state[chatId];
 
+  @override
+  bool isLateUnread(String chatId, String wireId) =>
+      _late[chatId]?.containsKey(wireId) ?? false;
+
+  /// [chatId]'s unread messages the marker does not know about, by wire id:
+  /// counted on top of what lies past it.
+  Set<String> lateUnreadIds(String chatId) {
+    final late = _late[chatId];
+    return late == null ? const <String>{} : {...late.keys};
+  }
+
+  /// An incoming message is being filed. Called before the store publishes it,
+  /// so a chat that is open marks it read straight after.
+  void noteArrival(String chatId, String wireId, DateTime sentAt) {
+    if (_early case final early?) {
+      early.add((chatId: chatId, wireId: wireId, sentAt: sentAt));
+      return;
+    }
+    final marker = state[chatId];
+    // Without a marker everything counts already, and past it the marker does.
+    if (marker == null || sentAt.isAfter(marker)) return;
+    final elsewhere = _elsewhere[chatId];
+    if (elsewhere != null && !sentAt.isAfter(elsewhere)) return;
+    (_late[chatId] ??= {})[wireId] = sentAt;
+    _lateChanged();
+  }
+
+  /// These messages are gone, or read: they stop counting.
+  void forgetMessages(String chatId, Iterable<String> wireIds) {
+    final gone = wireIds.toSet();
+    _early?.removeWhere((a) => a.chatId == chatId && gone.contains(a.wireId));
+    final late = _late[chatId];
+    if (late == null) return;
+    final before = late.length;
+    gone.forEach(late.remove);
+    if (late.length == before) return;
+    if (late.isEmpty) _late.remove(chatId);
+    _lateChanged();
+  }
+
+  /// The counts are drawn by whatever watches [state], and no marker moved.
+  void _lateChanged() {
+    state = {...state};
+    unawaited(_persist());
+  }
+
+  /// A contact changed keys: their chat goes from [from] to [to], and what was
+  /// unread in it stays unread.
+  Future<void> rekey(String from, String to) async {
+    // Before the markers move: marking [to] read clears what is late in it.
+    final late = {...?_late[from], ...?_late[to]};
+    final elsewhere = _elsewhere[from];
+    final at = state[from];
+    if (at != null) await markRead(to, at: at);
+    if (elsewhere != null) _elsewhere[to] = elsewhere;
+    await forget(from);
+    if (late.isEmpty) return;
+    _late[to] = late;
+    _lateChanged();
+  }
+
   /// Mark [chatId] read as of [at] (default: now). Never moves a marker
   /// backwards, so a stale re-open or an out-of-order call can't resurrect
   /// already-read messages as unread.
-  Future<void> markRead(String chatId, {DateTime? at}) async {
+  ///
+  /// [elsewhere] is another device of this account saying how far it was read
+  /// there, which covers only what had been written by then. Without it the
+  /// chat is on this screen, and everything in it is read.
+  Future<void> markRead(
+    String chatId, {
+    DateTime? at,
+    bool elsewhere = false,
+  }) async {
     final when = at ?? DateTime.now();
+    if (elsewhere) {
+      final known = _elsewhere[chatId];
+      if (known == null || when.isAfter(known)) {
+        _elsewhere[chatId] = when;
+        unawaited(_persist());
+      }
+      forgetMessages(chatId, [
+        for (final e in (_late[chatId] ?? const <String, DateTime>{}).entries)
+          if (!e.value.isAfter(when)) e.key,
+      ]);
+    } else {
+      _early?.removeWhere((a) => a.chatId == chatId);
+      forgetMessages(chatId, lateUnreadIds(chatId));
+    }
     final existing = state[chatId];
     if (existing != null && !when.isAfter(existing)) return;
     // Only real moves are logged — most calls are refused above — so this is
@@ -93,6 +234,11 @@ class ReadMarkersController extends Notifier<Map<String, DateTime>>
 
   /// Drop a marker — used when the chat itself is deleted.
   Future<void> forget(String chatId) async {
+    // An entry exists only beside a marker, so nothing is left behind by the
+    // return below.
+    _early?.removeWhere((a) => a.chatId == chatId);
+    _late.remove(chatId);
+    _elsewhere.remove(chatId);
     if (!state.containsKey(chatId)) return;
     state = {...state}..remove(chatId);
     await _persist();
@@ -100,9 +246,14 @@ class ReadMarkersController extends Notifier<Map<String, DateTime>>
 
   /// Used by Emergency Wipe.
   Future<void> clear() async {
+    _early?.clear();
+    _late.clear();
+    _elsewhere.clear();
     state = const <String, DateTime>{};
     try {
       await _box?.delete(_key);
+      await _box?.delete(_lateKey);
+      await _box?.delete(_elsewhereKey);
     } catch (e) {
       debugPrint('ReadMarkersController clear failed: $e');
     }
@@ -123,6 +274,16 @@ class ReadMarkersController extends Notifier<Map<String, DateTime>>
       await loaded;
       await _box?.put(_key, {
         for (final e in state.entries) e.key: e.value.toIso8601String(),
+      });
+      await _box?.put(_elsewhereKey, {
+        for (final e in _elsewhere.entries) e.key: e.value.toIso8601String(),
+      });
+      await _box?.put(_lateKey, {
+        for (final chat in _late.entries)
+          chat.key: {
+            for (final e in chat.value.entries)
+              e.key: e.value.toIso8601String(),
+          },
       });
     } catch (e) {
       debugPrint('ReadMarkersController persist failed: $e');

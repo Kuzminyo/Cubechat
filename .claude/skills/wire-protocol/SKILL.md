@@ -108,8 +108,16 @@ epoch             = unix_millis ~/ 1h
 
 Deterministic, so anyone holding the pubkey recomputes it with no negotiation —
 but only stable for an hour. Receivers accept previous, current and next
-(`PeerId.activeEpochs`), because a frame held in store-and-forward or sitting in
-a relay backlog arrives bearing the epoch it was minted in.
+(`PeerId.activeEpochs`), because a frame held in store-and-forward arrives
+bearing the epoch it was minted in. A relay keeps mail for days, so anything off
+one is also matched against the hours around its event's send time
+(`PeerId.epochsFor(now, sentAt: …)`) — for the destination **and** the origin: a
+forward-secret text whose origin does not resolve is held and lost. Until
+2026-12-16 neither was, and mail over about two hours old vanished after the
+sender read "delivered" (`test/relay_mail_age_test.dart`). The event's time is
+the publisher's claim, so one older than `PeerId.maxMailAge` (15 days) is not
+believed, and deleted ids are remembered longer than that
+(`WithdrawnMessages`) — change the two together.
 
 **Never treat a peer id as a stable key.** Anything that indexes by it needs the
 reverse index and its invalidation (`peer_id_test.dart` pins this). Store-and-

@@ -34,7 +34,7 @@ abstract class DeviceSyncTarget {
   bool hasChat(String chatId);
 
   void fileMine(String chatId, Message message);
-  void editMine(String chatId, String wireId, String text);
+  void editMine(String chatId, String wireId, String text, DateTime at);
   void deleteMine(String chatId, String wireId);
   void reactMine(String chatId, String wireId, String emoji, {required bool add});
   Future<void> pin(String chatId, String wireId, {required bool pinned});
@@ -308,6 +308,7 @@ class DeviceSync {
             chat,
             TransportEnvelope.hashHex(edit.targetMsgId),
             edit.text,
+            sentAt,
           );
         case InnerPayloadType.delete:
           final delete = MessageDelete.decode(body);

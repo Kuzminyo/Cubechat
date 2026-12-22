@@ -36,15 +36,24 @@ void main() {
       }
     });
 
-    test('nothing that changes a message already delivered', () {
-      // An edit is the sharp one: replayed after the window, it would put back
-      // a version the sender has since replaced. A delete, a reaction and a
-      // receipt are milder but have the same shape — they act on something
-      // already in the store, and the store cannot tell a late one from a
-      // replayed one.
+    test('its author correcting it or taking it back', () {
+      // Refused until 2026-12-22, and so a text fetched after a few hours
+      // stayed for good though its author had deleted it. An edit replayed
+      // cannot put back a version since replaced, because the store applies
+      // only a newer one; a delete replayed finds nothing left to delete.
+      for (final type in [InnerPayloadType.edit, InnerPayloadType.delete]) {
+        expect(
+          MessagingService.survivesReplayWindow(type),
+          isTrue,
+          reason: '${type.name} waits as long as the text it is about',
+        );
+      }
+    });
+
+    test('nothing else that changes a message already delivered', () {
+      // They act on something already in the store, and the store cannot tell
+      // a late one from a replayed one.
       for (final type in [
-        InnerPayloadType.edit,
-        InnerPayloadType.delete,
         InnerPayloadType.reaction,
         InnerPayloadType.receipt,
       ]) {
@@ -87,7 +96,8 @@ void main() {
       // Eight since 2026-11-01: keyRotation, so a phone off for a week still
       // learns a contact's new keys. Replaying it is harmless — the same
       // rotation twice moves nothing, a different one is refused.
-      expect(survives, 8);
+      // Ten since 2026-12-22: edit and delete, see above.
+      expect(survives, 10);
       expect(
         MessagingService.survivesReplayWindow(InnerPayloadType.ownDevice),
         isTrue,

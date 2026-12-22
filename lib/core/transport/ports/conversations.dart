@@ -69,7 +69,9 @@ abstract interface class Conversations {
     required int option,
   });
 
-  Future<void> clearForChat(String chatId);
+  /// [leaving] is a room this phone is no longer in: joining it again brings
+  /// its history back from an admin, so what went is not remembered as deleted.
+  Future<void> clearForChat(String chatId, {bool leaving = false});
 }
 
 /// Bound in `lib/app/bindings.dart`; see [Conversations].

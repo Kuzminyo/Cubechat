@@ -50,6 +50,9 @@ class MainActivity : FlutterActivity() {
     private var pendingShareTarget: String? = null
     private var shareChannel: MethodChannel? = null
 
+    /** A video call's picture over the home screen; see [CallPictureInPicture]. */
+    private val callPip = CallPictureInPicture(this)
+
     private class PendingSave(val source: File, val result: MethodChannel.Result)
 
     /**
@@ -227,7 +230,33 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        callPip.attach(flutterEngine.dartExecutor.binaryMessenger)
         pushPlugin?.attach(this)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        callPip.onUserLeaveHint()
+    }
+
+    /**
+     * Every activity this one starts comes through here, the plugins' pickers
+     * included: `startActivity` and the two-argument form both end in it.
+     */
+    override fun startActivityForResult(
+        intent: Intent,
+        requestCode: Int,
+        options: android.os.Bundle?,
+    ) {
+        super.startActivityForResult(callPip.launching(intent), requestCode, options)
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        callPip.onModeChanged(isInPictureInPictureMode)
     }
 
     override fun onDestroy() {

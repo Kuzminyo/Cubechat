@@ -4,14 +4,17 @@ import 'package:cubechat/core/transport/call_signal.dart';
 import 'package:cubechat/core/transport/control_delivery.dart';
 import 'package:cubechat/features/call/data/call_controller.dart';
 import 'package:cubechat/features/call/data/call_media.dart';
+import 'package:cubechat/features/call/data/call_picture_in_picture.dart';
 import 'package:cubechat/features/call/data/turn_credentials_controller.dart';
 import 'package:cubechat/features/call/domain/call_state_machine.dart';
 import 'package:cubechat/features/call/presentation/call_screen.dart';
 import 'package:cubechat/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStream;
+import 'package:flutter_webrtc/flutter_webrtc.dart'
+    show MediaStream, MediaStreamTrack, RTCVideoView;
 import 'package:go_router/go_router.dart';
 
 class _Media implements CallMedia {
@@ -41,7 +44,7 @@ class _Media implements CallMedia {
   @override
   MediaStream? get localVideo => null;
   @override
-  MediaStream? get remoteVideo => null;
+  MediaStream? get remoteVideo => _theirPicture;
   @override
   Future<String> answer(
           Map<String, dynamic> configuration, String remoteSdp) async =>
@@ -61,6 +64,40 @@ class _Media implements CallMedia {
   Future<void> close() => _events.close();
 }
 
+/// Their picture as every call's media reports it; null is a voice call.
+MediaStream? _theirPicture;
+
+class _Stream extends Fake implements MediaStream {
+  @override
+  String get id => 'their-stream';
+  @override
+  String get ownerTag => 'pc';
+  @override
+  List<MediaStreamTrack> getVideoTracks() => [_Track()];
+}
+
+class _Track extends Fake implements MediaStreamTrack {
+  @override
+  String get id => 'their-video';
+}
+
+/// flutter_webrtc's renderer, answered without a platform: a texture id, and
+/// a frame-event channel that never says anything. For the whole file: a
+/// renderer is disposed after its test has finished, when the tree goes.
+void _fakeRenderers() {
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    const MethodChannel('FlutterWebRTC.Method'),
+    (call) async =>
+        call.method == 'createVideoRenderer' ? {'textureId': 1} : null,
+  );
+  messenger.setMockMethodCallHandler(
+    const MethodChannel('FlutterWebRTC/Texture1'),
+    (call) async => null,
+  );
+}
+
 /// The call screen, mounted the way the app mounts it.
 ///
 /// Tapping "Call" on a real phone turned the whole screen white and left it
@@ -77,10 +114,15 @@ void main() {
   late GoRouter router;
   late List<CallSignal> sent;
   late List<bool> screenOn;
+  late NoCallPictureInPicture pip;
+
+  setUpAll(_fakeRenderers);
 
   setUp(() {
     sent = [];
     screenOn = [];
+    _theirPicture = null;
+    pip = NoCallPictureInPicture();
     signals = StreamController<ReceivedCallSignal>(sync: true);
     call = CallController(
       signals: signals.stream,
@@ -119,10 +161,14 @@ void main() {
     await signals.close();
   });
 
+  var appLeft = 0;
+  setUp(() => appLeft = 0);
+
   Widget app() => ProviderScope(
         overrides: [
           callControllerProvider.overrideWith((ref) => call),
           keepScreenOnProvider.overrideWithValue((on) async => screenOn.add(on)),
+          callPictureInPictureProvider.overrideWithValue(pip),
         ],
         child: MaterialApp.router(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -132,6 +178,7 @@ void main() {
           // the builder, with no route of its own.
           builder: (context, child) => CallHost(
             backButtonDispatcher: router.backButtonDispatcher,
+            onAppLeft: () => appLeft++,
             child: child!,
           ),
         ),
@@ -630,6 +677,180 @@ void main() {
       );
       call.hangUp();
       await tester.pump();
+    });
+  });
+
+  group("the phone's own picture-in-picture window", () {
+    /// Dialled and answered, the screen fully risen.
+    Future<void> talking(WidgetTester tester) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await call.dial('peer');
+        answered();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(call.phase, CallPhase.talking);
+    }
+
+    test('is asked for by their picture and nothing else', () {
+      expect(
+        callPictureRequest(active: true, theirTrack: null, aspect: 0.5).armed,
+        isFalse,
+        reason: 'a voice call, or their camera off',
+      );
+      final video =
+          callPictureRequest(active: true, theirTrack: 't', aspect: 0.5);
+      expect(video.armed, isTrue);
+      expect(video.aspect, 0.5);
+      expect(
+        callPictureRequest(active: false, theirTrack: 't', aspect: 0.5),
+        CallPictureRequest.none,
+        reason: 'a call that is over closes it',
+      );
+      expect(
+        callPictureRequest(active: true, theirTrack: 't', aspect: double.nan)
+            .aspect,
+        CallPictureRequest.defaultAspect,
+      );
+    });
+
+    testWidgets('is never armed by a voice call', (tester) async {
+      await talking(tester);
+      expect(pip.requests, isNotEmpty);
+      expect(pip.requests.where((r) => r.armed), isEmpty);
+      call.hangUp();
+      await tester.pump();
+      expect(pip.requests.last, CallPictureRequest.none);
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('is armed with their track in a video call, and closed when '
+        'it ends', (tester) async {
+      _theirPicture = _Stream();
+      await talking(tester);
+      expect(pip.requests.last.armed, isTrue);
+      expect(pip.requests.last.theirTrack, 'their-video');
+
+      call.hangUp();
+      await tester.pump();
+      expect(pip.requests.last, CallPictureRequest.none);
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('shows their picture alone where the app is drawn in it, and '
+        'the call screen comes back after', (tester) async {
+      _theirPicture = _Stream();
+      pip = NoCallPictureInPicture(drawsApp: true);
+      await talking(tester);
+      // Put away first: back from the window is the full call, not the island.
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(CallIsland), findsOneWidget);
+
+      pip.open.value = true;
+      await tester.pump();
+      // The renderer's texture comes back over a channel.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CallIsland), findsNothing);
+      expect(find.byIcon(Icons.call_end_rounded), findsNothing);
+      expect(find.text('underneath'), findsNothing);
+      expect(
+        find.text('underneath', skipOffstage: false),
+        findsOneWidget,
+        reason: 'the app is kept, with its state',
+      );
+      expect(
+        find.byType(RTCVideoView),
+        findsOneWidget,
+        reason: 'their picture, and only theirs',
+      );
+
+      pip.open.value = false;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(CallScreen), findsOneWidget);
+      expect(find.byType(CallIsland), findsNothing);
+
+      call.hangUp();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    /// What app.dart does when a message notification is tapped.
+    void tapNotification(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(CallHost)))
+            .read(chatOpenedSignalProvider)
+            .fire();
+
+    for (final tapFirst in [true, false]) {
+      testWidgets(
+          'keeps the call out of the way of a chat opened from a notification, '
+          'the tap ${tapFirst ? 'before' : 'after'} the window closes',
+          (tester) async {
+        _theirPicture = _Stream();
+        pip = NoCallPictureInPicture(drawsApp: true);
+        await talking(tester);
+        pip.open.value = true;
+        await tester.pump();
+
+        if (tapFirst) tapNotification(tester);
+        pip.open.value = false;
+        await tester.pump();
+        if (!tapFirst) tapNotification(tester);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(CallIsland), findsOneWidget);
+        expect(find.text('underneath'), findsOneWidget);
+
+        // Only that once: the next time the window closes, the call is back.
+        pip.open.value = true;
+        await tester.pump();
+        pip.open.value = false;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(CallIsland), findsNothing);
+
+        call.hangUp();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      });
+    }
+
+    testWidgets('tells the app lock the app was left, where the app is what '
+        'the window shows', (tester) async {
+      pip = NoCallPictureInPicture(drawsApp: true);
+      await talking(tester);
+      expect(appLeft, 0);
+      pip.open.value = true;
+      await tester.pump();
+      expect(appLeft, 1);
+      pip.open.value = false;
+      await tester.pump();
+      expect(appLeft, 1);
+      call.hangUp();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('leaves the call screen as it was where iOS draws the window '
+        'itself', (tester) async {
+      await talking(tester);
+      pip.open.value = true;
+      await tester.pump();
+      expect(appLeft, 0, reason: 'iOS says paused by itself');
+      expect(find.byIcon(Icons.call_end_rounded), findsOneWidget);
+      pip.open.value = false;
+      call.hangUp();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
     });
   });
 }

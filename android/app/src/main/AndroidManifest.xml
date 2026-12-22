@@ -130,10 +130,17 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${GOOGLE_MAPS_API_KEY}" />
+        <!-- supportsPictureInPicture: a video call shrinks into the phone's
+             own small window when the app is left (CallPictureInPicture.kt).
+             It is this activity made small, not a window over other apps, so
+             it needs no SYSTEM_ALERT_WINDOW - which stays out, see above.
+             configChanges already lists the size changes the window makes,
+             so entering it does not restart the activity. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:supportsPictureInPicture="true"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

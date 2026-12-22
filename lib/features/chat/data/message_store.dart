@@ -26,13 +26,12 @@ import 'message_visibility.dart';
 /// identity finds the changed ones in a walk of pointers — no encoding, no
 /// hashing, no comparing of fields.
 ///
-/// **Ordering.** Records carry a sequence number and are sorted by it on load,
-/// which reproduces the order the list was built in. That matters because the
-/// list is not sorted by time: a relay hands over a backlog whenever it
-/// reconnects, so a message written on Tuesday can be appended after one
-/// written on Friday, and the conversation reads in the order it arrived. Right
-/// or wrong, it is what these chats look like today, and a storage change is
-/// not the place to alter it.
+/// **Ordering.** Records come back in the order of the list they were written
+/// from. That is the controller's order and not the clock's: a live message
+/// goes at the end whatever its sender's clock says, and one that waited on a
+/// relay goes where it was written (`MessagesController.placeFor`). A record
+/// carries a sequence number, and one put between two others also carries
+/// [_placeField], a place between theirs.
 ///
 /// **What this does not fix yet.** Startup still reads every record: the chat
 /// list is built from full history — the preview, the unread count and the sort
@@ -69,6 +68,12 @@ class MessageStore {
   /// this class and ignored by [decode], which only looks at the keys it knows.
   static const String _seqField = '_seq';
 
+  /// Where a record filed *between* two others sorts, as a fraction between
+  /// their places. A field of its own because a build before 2026-12-22 reads
+  /// [_seqField] as a whole number and drops a record where it is not one; that
+  /// build puts such a message at the end, as it always did.
+  static const String _placeField = '_place';
+
   Box<Map<dynamic, dynamic>>? _box;
   Box<Map<dynamic, dynamic>>? _summaryBox;
 
@@ -78,6 +83,9 @@ class MessageStore {
   /// in the controller's state, so this map costs a pointer each and lets the
   /// next write skip everything that did not change.
   final Map<String, List<Message>> _written = <String, List<Message>>{};
+
+  /// Where each written record sorts: chat, to message id, to place.
+  final Map<String, Map<String, double>> _places = {};
 
   /// Next free sequence number per chat. Derived from what was on disk at load,
   /// so it never collides with a record already there.
@@ -168,7 +176,7 @@ class MessageStore {
     _box = box;
     await _importV1IfNeeded(box);
 
-    final byChat = <String, List<(int, Message)>>{};
+    final byChat = <String, List<(double, Message)>>{};
     final strays = <dynamic>[];
     for (final key in box.keys) {
       if (key == _importedKey) continue;
@@ -187,7 +195,11 @@ class MessageStore {
       try {
         final map = raw.cast<String, dynamic>();
         final seq = map[_seqField] as int? ?? 0;
-        (byChat[chatId] ??= <(int, Message)>[]).add((seq, decode(map)));
+        final place = map[_placeField];
+        (byChat[chatId] ??= <(double, Message)>[]).add(
+          (place is num ? place.toDouble() : seq.toDouble(), decode(map)),
+        );
+        if (seq >= (_nextSeq[chatId] ?? 0)) _nextSeq[chatId] = seq + 1;
       } catch (e) {
         debugPrint('skip corrupt message record "$key": $e');
         strays.add(key);
@@ -206,7 +218,7 @@ class MessageStore {
     for (final entry in byChat.entries) {
       final rows = entry.value..sort((a, b) => a.$1.compareTo(b.$1));
       out[entry.key] = [for (final row in rows) row.$2];
-      _nextSeq[entry.key] = rows.isEmpty ? 0 : rows.last.$1 + 1;
+      _places[entry.key] = {for (final row in rows) row.$2.id: row.$1};
     }
     return out;
   }
@@ -229,6 +241,21 @@ class MessageStore {
     final previous = <String, Message>{for (final m in before) m.id: m};
     var seq = _nextSeq[chatId] ?? 0;
 
+    // Null when a gap has been halved too often to hold another record, or the
+    // list was put in a new order. Every record is then written again, numbered
+    // from nought: rare, and the only way the order survives.
+    final placed = _placesFor(
+      messages,
+      _places[chatId] ?? const <String, double>{},
+      seq,
+    );
+    final renumber = placed == null;
+    if (renumber) seq = 0;
+    final places = placed ??
+        {
+          for (final (i, message) in messages.indexed) message.id: i.toDouble(),
+        };
+
     final writes = <String, Map<String, dynamic>>{};
     final live = <String>{};
     for (final message in messages) {
@@ -239,11 +266,16 @@ class MessageStore {
       // message is the very same object — and one that was touched is a new
       // object from `copyWith`. [Message] is immutable, so there is no case
       // where the same instance holds different fields than it did before.
-      if (identical(was, message)) continue;
+      if (!renumber && identical(was, message)) continue;
       final row = encode(message);
       // A message keeps the position it was first written at: re-encoding an
       // existing one must not move it to the end of the conversation.
-      row[_seqField] = was == null ? seq++ : _seqOf(box, chatId, message.id);
+      final number = was == null || renumber
+          ? seq++
+          : _seqOf(box, chatId, message.id);
+      row[_seqField] = number;
+      final place = places[message.id]!;
+      if (place != number.toDouble()) row[_placeField] = place;
       writes['$chatId$_sep${message.id}'] = row;
     }
 
@@ -256,6 +288,7 @@ class MessageStore {
       if (writes.isNotEmpty) await box.putAll(writes);
       if (gone.isNotEmpty) await box.deleteAll(gone);
       _nextSeq[chatId] = seq;
+      _places[chatId] = places;
       _written[chatId] = messages;
       // The summary goes with every write, not on a schedule of its own: it is
       // what the next launch will draw the chat list from, and a summary that
@@ -271,6 +304,50 @@ class MessageStore {
     }
   }
 
+  /// A place for every one of [messages]: the one it already has in [known],
+  /// the next number for those at the end, and an even share of the gap for a
+  /// run put between two that are there. Null when that cannot be done.
+  ///
+  /// [nextSeq] is the number the first new record will be given, so an ordinary
+  /// message at the end sorts by its number alone.
+  static Map<String, double>? _placesFor(
+    List<Message> messages,
+    Map<String, double> known,
+    int nextSeq,
+  ) {
+    final out = <String, double>{};
+    var last = -1.0;
+    var seq = nextSeq;
+    var i = 0;
+    while (i < messages.length) {
+      final here = known[messages[i].id];
+      if (here != null) {
+        if (here <= last) return null;
+        out[messages[i++].id] = last = here;
+        continue;
+      }
+      var end = i;
+      while (end < messages.length && known[messages[end].id] == null) {
+        end++;
+      }
+      if (end == messages.length) {
+        while (i < end) {
+          final place = (seq++).toDouble();
+          if (place <= last) return null;
+          out[messages[i++].id] = last = place;
+        }
+        continue;
+      }
+      final from = last;
+      final step = (known[messages[end].id]! - from) / (end - i + 1);
+      if (step < 1e-6) return null;
+      for (var n = 1; i < end; n++, seq++) {
+        out[messages[i++].id] = last = from + step * n;
+      }
+    }
+    return out;
+  }
+
   /// The sequence a record already on disk was written with, so an edit keeps
   /// its place. Falls back to the end, which is where a record we cannot read
   /// belongs anyway.
@@ -284,6 +361,7 @@ class MessageStore {
   Future<void> deleteChat(String chatId) async {
     final box = _box;
     _written.remove(chatId);
+    _places.remove(chatId);
     _nextSeq.remove(chatId);
     if (box == null) return;
     final prefix = '$chatId$_sep';
@@ -302,6 +380,7 @@ class MessageStore {
   /// Erase everything (emergency wipe, and the transfer restore).
   Future<void> clear() async {
     _written.clear();
+    _places.clear();
     _nextSeq.clear();
     try {
       await _box?.clear();

@@ -632,27 +632,31 @@ class MessagingService {
 
   /// Every id a frame could legitimately be using to address *us* — the three
   /// live epochs, plus the pre-rotation fixed hash so a peer still running an
-  /// older build can be heard during a staggered rollout.
-  Future<List<Uint8List>> _myInboundIds() async {
+  /// older build can be heard during a staggered rollout, plus the hours around
+  /// [sentAt] for a frame a relay was keeping — see [PeerId.epochsFor].
+  Future<List<Uint8List>> _myInboundIds({DateTime? sentAt}) async {
     final identity = await _ref.read(identityProvider.future);
     final pub = Uint8List.fromList(identity.publicKey);
     return [
-      ...await PeerId.deriveActive(pub, DateTime.now()),
+      for (final epoch in PeerId.epochsFor(DateTime.now(), sentAt: sentAt))
+        await PeerId.derive(pub, epoch),
       await PeerId.legacy(pub),
     ];
   }
 
-  /// Whether [destHash] addresses us under any currently-valid id.
-  Future<bool> _isAddressedToMe(Uint8List destHash) async {
-    for (final id in await _myInboundIds()) {
+  /// Whether [destHash] addresses us under any id a frame sent at [sentAt]
+  /// could carry — null for a radio frame, whose arrival is its moment.
+  Future<bool> _isAddressedToMe(Uint8List destHash, {DateTime? sentAt}) async {
+    for (final id in await _myInboundIds(sentAt: sentAt)) {
       if (_bytesEqual(destHash, id)) return true;
     }
     return false;
   }
 
   /// Resolve an origin/dest id back to the peer's canonical X25519 pubkey,
-  /// across every epoch they might have used.
-  Future<Uint8List?> _peerForId(Uint8List id) async {
+  /// across every epoch they might have used. [sentAt] as in
+  /// [_isAddressedToMe].
+  Future<Uint8List?> _peerForId(Uint8List id, {DateTime? sentAt}) async {
     final roster = _ref.read(knownPeersProvider);
     final pubkeys = <Uint8List>[];
     for (final p in roster.values) {
@@ -662,7 +666,12 @@ class MessagingService {
         // malformed roster entry — skip
       }
     }
-    return _peerIds.lookup(id, rosterToken: roster, pubkeys: pubkeys);
+    return _peerIds.lookup(
+      id,
+      rosterToken: roster,
+      pubkeys: pubkeys,
+      sentAt: sentAt,
+    );
   }
 
   /// Lazily derive (and cache) our Nostr signer from the Ed25519 identity seed.
@@ -3598,6 +3607,11 @@ class MessagingService {
       }
       final w = m.wireId;
       if (w == null) continue;
+      // Written before the marker and landed after it: nobody has seen it.
+      if (readMarkers.isLateUnread(canonicalId, w)) {
+        skippedUnread++;
+        continue;
+      }
       if (_sentReadAcks.contains(w)) {
         skippedSession++;
         continue;
@@ -6258,7 +6272,7 @@ class MessagingService {
   /// the same sequence from the transport's side, and it asks nothing because
   /// the decision was made by somebody with the authority to make it.
   Future<void> wipeChannelLocally(String name) async {
-    await _ref.read(conversationsProvider).clearForChat(name);
+    await _ref.read(conversationsProvider).clearForChat(name, leaving: true);
     await _ref.read(pinsProvider).forget(name);
     await _ref.read(readMarkersProvider).forget(name);
     await _ref.read(channelRosterProvider).forget(name);
@@ -7644,10 +7658,15 @@ class MessagingService {
   }
 
   /// Hand [frameBytes] to the inbound path as if a Bluetooth link had just
-  /// delivered it.
+  /// delivered it — or, with [sentAt], a relay: only those know when a frame
+  /// was sent.
   @visibleForTesting
-  Future<void> debugReceiveFrame(String peerId, Uint8List frameBytes) =>
-      _handleInboundBytes(peerId, frameBytes);
+  Future<void> debugReceiveFrame(
+    String peerId,
+    Uint8List frameBytes, {
+    DateTime? sentAt,
+  }) =>
+      _handleInboundBytes(peerId, frameBytes, sentAt: sentAt);
 
   /// Frames held in the store-and-forward cache, for anybody.
   @visibleForTesting
@@ -7913,7 +7932,7 @@ class MessagingService {
       return;
     }
 
-    final isForMe = await _isAddressedToMe(env.destPubkeyHash);
+    final isForMe = await _isAddressedToMe(env.destPubkeyHash, sentAt: sentAt);
     final addressedToMe = env.isBroadcast || isForMe;
 
     // M3.E forwarding: a frame that isn't ours OR is a broadcast both warrant
@@ -8111,7 +8130,8 @@ class MessagingService {
       if (sealedPlain.isNotEmpty &&
           sealedPlain[0] == SignedPayload.markerByte) {
         try {
-          final expectedEd = await _expectedEdPubFor(env.originPubkeyHash);
+          final expectedEd =
+              await _expectedEdPubFor(env.originPubkeyHash, sentAt: sentAt);
           final verified = await SignedPayload.verify(
             wire: sealedPlain,
             context: ctx,
@@ -8135,7 +8155,8 @@ class MessagingService {
           sealedPlain[0] == SignedPayload.markerCompactByte) {
         // Compact (FS) signature carries no embedded ed pub — we must know
         // the sender's verifying key from a prior announcement.
-        final expectedEd = await _expectedEdPubFor(env.originPubkeyHash);
+        final expectedEd =
+            await _expectedEdPubFor(env.originPubkeyHash, sentAt: sentAt);
         if (expectedEd == null) {
           // Held, not dropped, and that is the whole of this change.
           //
@@ -8190,7 +8211,8 @@ class MessagingService {
       // write. It becomes a fact in exactly one way: a valid signature, whose
       // context covers this hash (see [SignedPayload.contextBytes]), so a
       // signer cannot be made to vouch for an origin they did not send from.
-      final claimedPub = await _canonicalPubForOrigin(env.originPubkeyHash);
+      final claimedPub =
+          await _canonicalPubForOrigin(env.originPubkeyHash, sentAt: sentAt);
 
       // The signer first, the link second.
       //
@@ -8204,6 +8226,7 @@ class MessagingService {
               ? await _canonicalPubForVerifiedSender(
                   originPubkeyHash: env.originPubkeyHash,
                   senderEdPub: verifiedSenderEdPub,
+                  sentAt: sentAt,
                 )
               : null) ??
           session?.remoteStaticPublicKey;
@@ -8293,6 +8316,7 @@ class MessagingService {
         await _maybeCacheSignerForOrigin(
           originHash: env.originPubkeyHash,
           edPub: verifiedSenderEdPub,
+          sentAt: sentAt,
         );
       }
 
@@ -11473,12 +11497,17 @@ class MessagingService {
 
   /// Whether a payload of this type is safe to accept past the replay window.
   ///
-  /// Only what the message store itself dedupes, forever: the text somebody
-  /// wrote and the media that travels with it. Everything else keeps the hard
-  /// window, because nothing else has a second line of defence — a replayed
-  /// receipt, reaction, edit or delete lands on a message that is already
-  /// there and changes it, and an edit in particular could put back a version
-  /// the sender has since replaced.
+  /// What the message store itself dedupes, forever: the text somebody wrote
+  /// and the media that travels with it. And, since 2026-12-22, the edit and
+  /// the delete: a phone that was off for a few hours got the text and lost its
+  /// author's "delete for everyone", for good, because nothing sends one twice.
+  /// Both have a second defence of their own now. A delete replayed removes
+  /// what is already gone, and an edit applies only when it was written after
+  /// the version on screen (`MessagesController.editFromPeer`), so an old one
+  /// cannot put back what the sender has since replaced.
+  ///
+  /// Everything else keeps the hard window: a replayed receipt or reaction
+  /// lands on a message that is already there and changes it.
   /// Whether a body carrying no signature may be acted on.
   ///
   /// A SealedBox proves nothing about who sealed it: anybody holding the
@@ -11545,7 +11574,9 @@ class MessagingService {
         InnerPayloadType.imageChunk ||
         InnerPayloadType.audioChunk ||
         InnerPayloadType.fileChunk ||
-        InnerPayloadType.mediaManifest =>
+        InnerPayloadType.mediaManifest ||
+        InnerPayloadType.edit ||
+        InnerPayloadType.delete =>
           true,
         // A device switched off for days must still get its sign-out. Safe
         // past the window: a sign-out names a device id, and a device signed
@@ -11595,8 +11626,11 @@ class MessagingService {
   /// Returns the cached Ed25519 verifying key for the peer wearing
   /// [originPubkeyHash], or null if we've never seen a signed announcement
   /// from them.
-  Future<Uint8List?> _expectedEdPubFor(Uint8List originPubkeyHash) async {
-    final pub = await _peerForId(originPubkeyHash);
+  Future<Uint8List?> _expectedEdPubFor(
+    Uint8List originPubkeyHash, {
+    DateTime? sentAt,
+  }) async {
+    final pub = await _peerForId(originPubkeyHash, sentAt: sentAt);
     if (pub == null) return null;
     return _ref.read(knownPeersProvider)[_hexOf(pub)]?.signPublicKey;
   }
@@ -11607,8 +11641,11 @@ class MessagingService {
   /// inbound relay message is filed under the 'nostr:relay' placeholder instead
   /// of the sender's own chat, so it decrypts fine yet never shows up in the
   /// conversation.
-  Future<Uint8List?> _canonicalPubForOrigin(Uint8List originPubkeyHash) =>
-      _peerForId(originPubkeyHash);
+  Future<Uint8List?> _canonicalPubForOrigin(
+    Uint8List originPubkeyHash, {
+    DateTime? sentAt,
+  }) =>
+      _peerForId(originPubkeyHash, sentAt: sentAt);
 
   /// Resolve a relay sender after its inner signature has already verified.
   ///
@@ -11622,8 +11659,10 @@ class MessagingService {
   Future<Uint8List?> _canonicalPubForVerifiedSender({
     required Uint8List originPubkeyHash,
     Uint8List? senderEdPub,
+    DateTime? sentAt,
   }) async {
-    final byOrigin = await _canonicalPubForOrigin(originPubkeyHash);
+    final byOrigin =
+        await _canonicalPubForOrigin(originPubkeyHash, sentAt: sentAt);
     if (byOrigin != null) return byOrigin;
     if (senderEdPub == null) return null;
 
@@ -11651,8 +11690,9 @@ class MessagingService {
   Future<void> _maybeCacheSignerForOrigin({
     required Uint8List originHash,
     required Uint8List edPub,
+    DateTime? sentAt,
   }) async {
-    final pub = await _peerForId(originHash);
+    final pub = await _peerForId(originHash, sentAt: sentAt);
     if (pub == null) return;
     final pubkeyHex = _hexOf(pub);
     final peer = _ref.read(knownPeersProvider)[pubkeyHex];
@@ -12670,14 +12710,26 @@ class MessagingService {
         _heldUnverified.remove(key);
         continue;
       }
+      // Asked with each frame's own send time: mail that waited on a relay
+      // wears the id of the hour it was written in, which the live hours do
+      // not contain. Without it the key arrived and the text that had waited
+      // for it still expired (found 2026-12-22).
+      final origin = _hexDecodeBytes(key);
+      final ready = <_HeldFrame>{};
+      for (final f in held.toList(growable: false)) {
+        if (await _expectedEdPubFor(origin, sentAt: f.sentAt) != null) {
+          ready.add(f);
+        }
+      }
       // Still nobody to check the signature against — leave them waiting.
-      if (await _expectedEdPubFor(_hexDecodeBytes(key)) == null) continue;
-      _heldUnverified.remove(key);
+      if (ready.isEmpty) continue;
+      held.removeWhere(ready.contains);
+      if (held.isEmpty) _heldUnverified.remove(key);
       DebugLog.instance.log(
         'CRYPTO',
-        'replaying ${held.length} held frame(s) from ${key.substring(0, 8)}',
+        'replaying ${ready.length} held frame(s) from ${key.substring(0, 8)}',
       );
-      for (final f in held) {
+      for (final f in ready) {
         try {
           await _handleTransportFrame(
             f.peerId,

@@ -30,6 +30,7 @@
 		CB1A0009000000000000A1A1 /* CubechatCpuProbePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB1A000A000000000000A1A1 /* CubechatCpuProbePlugin.swift */; };
 		CB1A000B000000000000A1A1 /* CubechatPushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB1A000C000000000000A1A1 /* CubechatPushPlugin.swift */; };
 		CB1A000D000000000000A1A1 /* CubechatCallKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB1A000E000000000000A1A1 /* CubechatCallKit.swift */; };
+		CB1A0013000000000000A1A1 /* CubechatCallPictureInPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB1A0014000000000000A1A1 /* CubechatCallPictureInPicture.swift */; };
 		CB1A000F000000000000A1A1 /* CubechatTranscribePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB1A0010000000000000A1A1 /* CubechatTranscribePlugin.swift */; };
 		CB1A0011000000000000A1A1 /* CubechatRadioAudioPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB1A0012000000000000A1A1 /* CubechatRadioAudioPlugin.swift */; };
 		CB1A0101000000000000A1A1 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = CB1A0100000000000000A1A1 /* Localizable.strings */; };
@@ -123,6 +124,7 @@
 		CB1A000A000000000000A1A1 /* CubechatCpuProbePlugin.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CubechatCpuProbePlugin.swift; sourceTree = "<group>"; };
 		CB1A000C000000000000A1A1 /* CubechatPushPlugin.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CubechatPushPlugin.swift; sourceTree = "<group>"; };
 		CB1A000E000000000000A1A1 /* CubechatCallKit.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CubechatCallKit.swift; sourceTree = "<group>"; };
+		CB1A0014000000000000A1A1 /* CubechatCallPictureInPicture.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CubechatCallPictureInPicture.swift; sourceTree = "<group>"; };
 		CB1A0010000000000000A1A1 /* CubechatTranscribePlugin.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CubechatTranscribePlugin.swift; sourceTree = "<group>"; };
 		CB1A0012000000000000A1A1 /* CubechatRadioAudioPlugin.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CubechatRadioAudioPlugin.swift; sourceTree = "<group>"; };
 		CB1A0200000000000000A1A1 /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = uk.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -278,6 +280,7 @@
 				CB1A0012000000000000A1A1 /* CubechatRadioAudioPlugin.swift */,
 				CB1A000C000000000000A1A1 /* CubechatPushPlugin.swift */,
 				CB1A000E000000000000A1A1 /* CubechatCallKit.swift */,
+				CB1A0014000000000000A1A1 /* CubechatCallPictureInPicture.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -633,6 +636,7 @@
 				CB1A0011000000000000A1A1 /* CubechatRadioAudioPlugin.swift in Sources */,
 				CB1A000B000000000000A1A1 /* CubechatPushPlugin.swift in Sources */,
 				CB1A000D000000000000A1A1 /* CubechatCallKit.swift in Sources */,
+				CB1A0013000000000000A1A1 /* CubechatCallPictureInPicture.swift in Sources */,
 				5EA000000000000000000014 /* CubechatSharePlugin.swift in Sources */,
 				5EB000000000000000000014 /* CubechatHomeWidgetPlugin.swift in Sources */,
 			);

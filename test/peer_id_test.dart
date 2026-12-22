@@ -89,6 +89,38 @@ void main() {
       expect(_hexAll(ours), contains(PeerId.hex(theirs)));
     });
 
+    test('a relay\'s send time adds the hours around it, and only those', () {
+      final now = _at(5000);
+      expect(
+        PeerId.epochsFor(now, sentAt: _at(4900)),
+        [4999, 5000, 5001, 4899, 4900, 4901],
+      );
+      expect(
+        PeerId.epochsFor(now, sentAt: _at(4999)),
+        [4999, 5000, 5001, 4998],
+      );
+      expect(PeerId.epochsFor(now), PeerId.activeEpochs(now));
+      expect(
+        PeerId.epochsFor(now, sentAt: _at(6000)),
+        PeerId.activeEpochs(now),
+        reason: 'a claim from the future widens nothing',
+      );
+    });
+
+    test('nor does one older than any relay keeps mail', () {
+      final now = _at(5000);
+      final hours = PeerId.maxMailAge.inHours;
+      expect(
+        PeerId.epochsFor(now, sentAt: _at(5000 - hours)),
+        contains(5000 - hours),
+      );
+      expect(
+        PeerId.epochsFor(now, sentAt: _at(5000 - hours - 1)),
+        PeerId.activeEpochs(now),
+        reason: 'a kept copy published again, not mail that waited',
+      );
+    });
+
     test('a frame older than the window is no longer recognised', () async {
       final ancient = await PeerId.derive(_key(1), 4990);
       final accepted = await PeerId.deriveActive(_key(1), _at(5000));
@@ -155,6 +187,63 @@ void main() {
             rosterToken: Object(), pubkeys: [_key(1), _key(90)]),
         equals(_key(90)),
       );
+    });
+
+    test('mail a relay kept resolves by the hour it was sent in', () async {
+      final index = PeerIdIndex();
+      final roster = Object();
+      final now = DateTime.now();
+      final sent = now.subtract(const Duration(days: 13));
+      final id = await PeerId.derive(_key(1), PeerId.epochAt(sent));
+      Future<Uint8List?> find({DateTime? sentAt}) => index.lookup(
+            id,
+            rosterToken: roster,
+            pubkeys: [_key(1), _key(90)],
+            sentAt: sentAt,
+          );
+      expect(await find(), isNull, reason: 'off a radio the window stands');
+      expect(await find(sentAt: sent), equals(_key(1)));
+      expect(
+        await find(sentAt: now.subtract(const Duration(days: 5))),
+        isNull,
+        reason: 'another hour is another id',
+      );
+    });
+
+    test('a long backlog does not pile up tables', () async {
+      final index = PeerIdIndex();
+      final roster = Object();
+      final now = DateTime.now();
+      for (var h = 2; h < 60; h++) {
+        final sent = now.subtract(Duration(hours: h));
+        final id = await PeerId.derive(_key(1), PeerId.epochAt(sent));
+        expect(
+          await index.lookup(
+            id,
+            rosterToken: roster,
+            pubkeys: [_key(1)],
+            sentAt: sent,
+          ),
+          equals(_key(1)),
+        );
+        expect(
+          index.debugTableCount,
+          lessThanOrEqualTo(PeerIdIndex.maxTables),
+        );
+      }
+    });
+
+    test('frames arriving together all resolve', () async {
+      final index = PeerIdIndex();
+      final roster = Object();
+      final keys = [for (var i = 0; i < 30; i++) _key(i * 7)];
+      final epoch = PeerId.epochAt(DateTime.now());
+      final ids = [for (final k in keys) await PeerId.derive(k, epoch)];
+      final found = await Future.wait([
+        for (final id in ids)
+          index.lookup(id, rosterToken: roster, pubkeys: keys),
+      ]);
+      expect(found, equals(keys));
     });
 
     test('clear forgets everything', () async {

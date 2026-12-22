@@ -6,9 +6,12 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:cubechat/app/bindings.dart';
 import 'package:cubechat/core/crypto/channel_crypto.dart';
+import 'package:cubechat/core/crypto/fs_message.dart';
 import 'package:cubechat/core/crypto/identity_service.dart';
+import 'package:cubechat/core/crypto/prekey_service.dart';
 import 'package:cubechat/core/crypto/sealed_box.dart';
 import 'package:cubechat/core/crypto/signed_payload.dart';
+import 'package:cubechat/core/crypto/x3dh.dart';
 import 'package:cubechat/core/models/channel.dart';
 import 'package:cubechat/core/transport/envelope.dart';
 import 'package:cubechat/core/transport/frame.dart';
@@ -81,6 +84,9 @@ class InboundHarness {
   /// The BLE link the frames "arrive" on.
   static const linkId = 'link-a';
 
+  /// The link id `MessagingService` gives everything off a Nostr relay.
+  static const relayId = 'nostr:relay';
+
   static Future<InboundHarness> start({
     List<Override> overrides = const [],
   }) async {
@@ -119,37 +125,83 @@ class InboundHarness {
 
   /// A 1:1 frame from [peer] carrying [type]/[body]. Returns its msgId, which
   /// is what a later edit, delete, pin or reaction names as its target.
+  ///
+  /// [mintedAt] builds it as the sender's phone would have at that moment —
+  /// its routing ids and its signed clock. [viaRelay] hands it in as mail off
+  /// a relay, with the event's own send time, instead of over Bluetooth.
+  /// [forwardSecret] seals it under X3DH with the compact signature, which is
+  /// what a text between two contacts really travels as. [to] addresses it to
+  /// somebody else's phone. [msgId] names it in advance, for a delete that has
+  /// to arrive before the text it is about.
   Future<Uint8List> direct(
     InnerPayloadType type,
     Uint8List body, {
     TestPhone? from,
+    DateTime? mintedAt,
+    bool viaRelay = false,
+    bool forwardSecret = false,
+    TestPhone? to,
+    Uint8List? msgId,
   }) async {
     final sender = from ?? peer;
-    final epoch = PeerId.epochAt(DateTime.now());
+    final recipient = to?.pub ?? myPub;
+    final at = mintedAt ?? DateTime.now();
+    final epoch = PeerId.epochAt(at);
     final origin = await PeerId.derive(sender.pub, epoch);
-    final dest = await PeerId.derive(myPub, epoch);
-    final msgId = TransportEnvelope.newMsgId(initialTtl: 7);
-    final signed = await SignedPayload.wrap(
-      inner: packInnerPayload(type, body),
-      context: SignedPayload.contextBytes(
-        originPubkeyHash: origin,
-        destPubkeyHash: dest,
-        msgId: msgId,
-      ),
-      signKeyPair: sender.signKeyPair,
-      senderEdPub: sender.signPub,
+    final dest = await PeerId.derive(recipient, epoch);
+    msgId ??= TransportEnvelope.newMsgId(initialTtl: 7);
+    final inner = packInnerPayload(type, body);
+    final context = SignedPayload.contextBytes(
+      originPubkeyHash: origin,
+      destPubkeyHash: dest,
+      msgId: msgId,
     );
-    final sealed = await SealedBox.seal(signed, myPub);
+    final Uint8List sealed;
+    if (forwardSecret) {
+      final prekeys = container.read(prekeyServiceProvider);
+      await prekeys.ensureInitialized();
+      final ephemeral = await (await X25519().newKeyPair()).extract();
+      final key = await X3dh.deriveSender(
+        identityKeyPair: await sender.keyPair.extract(),
+        ephemeralKeyPair: ephemeral,
+        recipientIdentityPub: recipient,
+        recipientSignedPrekeyPub: prekeys.signedPrekeyPub,
+      );
+      sealed = await FsMessage.seal(
+        key: key,
+        plaintext: await SignedPayload.wrapCompact(
+          inner: inner,
+          context: context,
+          signKeyPair: sender.signKeyPair,
+          senderEdPub: sender.signPub,
+          timestampMs: at.millisecondsSinceEpoch,
+        ),
+        senderIdentityPub: sender.pub,
+        senderEphemeralPub: Uint8List.fromList(ephemeral.publicKey.bytes),
+      );
+    } else {
+      sealed = await SealedBox.seal(
+        await SignedPayload.wrap(
+          inner: inner,
+          context: context,
+          signKeyPair: sender.signKeyPair,
+          senderEdPub: sender.signPub,
+          timestampMs: at.millisecondsSinceEpoch,
+        ),
+        recipient,
+      );
+    }
     final env = TransportEnvelope(
       originPubkeyHash: origin,
       destPubkeyHash: dest,
       msgId: msgId,
       ttl: 7,
-      body: Uint8List.fromList([0x01, ...sealed]),
+      body: Uint8List.fromList([forwardSecret ? 0x02 : 0x01, ...sealed]),
     );
     await service.debugReceiveFrame(
-      linkId,
+      viaRelay ? relayId : linkId,
       Frame(type: FrameType.transport, payload: env.encode()).encode(),
+      sentAt: viaRelay ? at : null,
     );
     await drainEventQueue();
     return msgId;

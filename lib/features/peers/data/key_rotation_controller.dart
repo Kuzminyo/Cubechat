@@ -97,10 +97,9 @@ class _AppRotationTarget implements KeyRotationTarget {
         );
     await ref.read(messagesControllerProvider.notifier).rekeyChat(oldHex, newHex);
 
-    final reads = ref.read(readMarkersControllerProvider.notifier);
-    final readAt = reads.lastReadAt(oldHex);
-    if (readAt != null) await reads.markRead(newHex, at: readAt);
-    await reads.forget(oldHex);
+    await ref
+        .read(readMarkersControllerProvider.notifier)
+        .rekey(oldHex, newHex);
 
     final acks = ref.read(ackMarkersControllerProvider.notifier);
     final ackedAt = acks.ackedUpTo(oldHex);

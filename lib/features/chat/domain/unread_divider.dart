@@ -10,11 +10,18 @@ import '../models/message.dart';
 /// Null when nothing is new, and when the chat was never read at all: with no
 /// "since" there is nothing to divide, and a line above the whole history —
 /// every conversation after a phone transfer — would say nothing.
-String? firstUnreadMessageId(List<Message> msgs, DateTime? lastReadAt) {
+///
+/// [late] are messages written before [lastReadAt] that arrived after it: new
+/// all the same.
+String? firstUnreadMessageId(
+  List<Message> msgs,
+  DateTime? lastReadAt, {
+  Set<String> late = const <String>{},
+}) {
   if (lastReadAt == null) return null;
   for (final m in msgs) {
     if (m.isMine || isMapBeaconMessage(m)) continue;
-    if (m.sentAt.isAfter(lastReadAt)) return m.id;
+    if (m.sentAt.isAfter(lastReadAt) || late.contains(m.wireId)) return m.id;
   }
   return null;
 }

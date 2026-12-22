@@ -74,6 +74,10 @@ abstract final class HiveBoxes {
   /// and a move to a new phone carry it and Emergency Wipe deletes it.
   static const radioGroups = 'cubechat.radio_groups';
 
+  /// Ids of messages deleted here in the last two weeks, so a second copy of
+  /// one is refused. Ids and times only, no text. See `WithdrawnMessages`.
+  static const withdrawnMessages = 'cubechat.withdrawn_messages';
+
   static const all = <String>[
     knownPeers,
     messages,
@@ -89,6 +93,7 @@ abstract final class HiveBoxes {
     contactAliases,
     stickers,
     radioGroups,
+    withdrawnMessages,
   ];
 }
 

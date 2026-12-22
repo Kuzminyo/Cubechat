@@ -16,6 +16,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../peers/presentation/widgets/peer_avatar.dart';
 import '../data/call_controller.dart';
 import '../data/call_media.dart';
+import '../data/call_picture_in_picture.dart';
 import '../data/call_screen_access.dart';
 import '../domain/call_state_machine.dart';
 
@@ -34,6 +35,15 @@ final keepScreenOnProvider = Provider<Future<void> Function(bool on)>(
     }
   },
 );
+
+/// Says that a chat was opened from outside the app's own screens — a tapped
+/// notification — so a call covering it has to step aside.
+class ChatOpenedSignal extends ChangeNotifier {
+  void fire() => notifyListeners();
+}
+
+final chatOpenedSignalProvider =
+    Provider<ChatOpenedSignal>((ref) => ChatOpenedSignal());
 
 /// The call, drawn over whatever the router is showing.
 ///
@@ -63,8 +73,16 @@ class CallHost extends ConsumerStatefulWidget {
     super.key,
     required this.child,
     required this.backButtonDispatcher,
+    this.onAppLeft,
   });
   final Widget child;
+
+  /// The app went away into the phone's small window. On Android that is the
+  /// activity itself, still visible, so the system never says `paused` — and
+  /// the app lock, which starts from `paused`, did not hear that anybody had
+  /// left: whoever picked the phone up opened the window back into every chat
+  /// with no code asked (found 2026-12-22). This is what tells it.
+  final VoidCallback? onAppLeft;
 
   /// The router's root dispatcher. While a call is on screen a child of it
   /// takes priority, so the back key answers the call screen instead of
@@ -161,12 +179,63 @@ class _CallHostState extends ConsumerState<CallHost>
   String? _shownPeer;
   CallPhase? _shownPhase;
 
+  /// The phone's own picture-in-picture window, which leaving the app during
+  /// a video call opens over the home screen — see [CallPictureInPicture].
+  /// Read once: [dispose] closes it, and may no longer ask `ref`.
+  late final CallPictureInPicture _pip =
+      ref.read(callPictureInPictureProvider);
+
+  /// Their picture's width over height, from whichever renderer is drawing
+  /// it, for the shape the window opens in.
+  double _theirAspect = CallPictureRequest.defaultAspect;
+
+  void _noteTheirAspect(double aspect) => _theirAspect = aspect;
+
+  bool _inWindow = false;
+
+  /// The window went down — opened back into the app, or closed. Either way
+  /// the call comes back full screen, the way Telegram's does: whoever left
+  /// the app with a video call going returns to the call.
+  ///
+  /// Unless they came back for a chat: see [_putAwayForChat].
+  void _onWindow() {
+    final open = _pip.open.value;
+    if (!mounted || open == _inWindow) return;
+    if (open && _pip.drawsApp) widget.onAppLeft?.call();
+    setState(() {
+      _inWindow = open;
+      if (open) return;
+      if (!_chatAsked) _minimized = false;
+      _chatAsked = false;
+    });
+  }
+
+  /// A chat was opened from a notification while the window was up, so its
+  /// going down must not bring the call back over that chat.
+  bool _chatAsked = false;
+
+  /// A notification was tapped: the person wants that chat, and the call goes
+  /// into the island. The tap and the window going down come in either order.
+  void _putAwayForChat() {
+    if (!mounted || !CallIsland.canMinimize(ref.read(callControllerProvider))) {
+      return;
+    }
+    setState(() {
+      _minimized = true;
+      _chatAsked = _inWindow;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _makeSheet();
+    _pip.open.addListener(_onWindow);
+    _chatOpened.addListener(_putAwayForChat);
   }
+
+  late final ChatOpenedSignal _chatOpened = ref.read(chatOpenedSignalProvider);
 
   // Here rather than in the controller, which is plain Dart with no binding in
   // its tests. This widget lives as long as the app does, above the router.
@@ -225,6 +294,9 @@ class _CallHostState extends ConsumerState<CallHost>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pip.open.removeListener(_onWindow);
+    _chatOpened.removeListener(_putAwayForChat);
+    _pip.request(CallPictureRequest.none);
     _holdBack(false);
     _holdScreen(false);
     _sheet.dispose();
@@ -258,6 +330,7 @@ class _CallHostState extends ConsumerState<CallHost>
     if (_shownPeer != call.peerId) {
       _shownPeer = call.peerId;
       _minimized = false;
+      _chatAsked = false;
     }
     // A call that starts ringing here always comes up full screen: the answer
     // button is not something to find inside a capsule.
@@ -275,6 +348,23 @@ class _CallHostState extends ConsumerState<CallHost>
         if (!latest.active) latest.dismiss();
       });
     }
+
+    // Asked on every build and sent only when it changes: whether leaving the
+    // app now should open the phone's window over the home screen.
+    final theirs = call.active ? call.remoteVideo : null;
+    final theirTracks = theirs?.getVideoTracks() ?? const [];
+    _pip.request(
+      callPictureRequest(
+        active: call.active,
+        theirTrack: theirTracks.isEmpty ? null : theirTracks.first.id,
+        aspect: _theirAspect,
+      ),
+    );
+    // Android draws the app itself in that window, a few centimetres across:
+    // their picture fills it, and nothing else is drawn — no buttons, no
+    // island, no name. Everything underneath stays mounted, offstage, so the
+    // call screen and the app are as they were when the window opens back.
+    final windowed = _pip.drawsApp && _inWindow && call.peerId != null;
 
     final showing = call.peerId != null;
     final island = showing && _minimized && call.active;
@@ -294,6 +384,7 @@ class _CallHostState extends ConsumerState<CallHost>
         onMinimize: CallIsland.canMinimize(call)
             ? () => setState(() => _minimized = true)
             : null,
+        onTheirAspect: _noteTheirAspect,
       );
     }
     final screen = _leaving;
@@ -308,7 +399,7 @@ class _CallHostState extends ConsumerState<CallHost>
     // its time on (perf-triage). Offstage keeps every page's state, and
     // TickerMode stops anything down there animating for nobody. Drawn again
     // the moment the call starts to fold away, so the slide shows it.
-    final covered = expanded && _sheet.isCompleted;
+    final covered = (expanded && _sheet.isCompleted) || windowed;
     return Stack(children: [
       // Every screen under the island reads its top inset from here, so the
       // headers step down by the island's height instead of sitting under it.
@@ -331,7 +422,7 @@ class _CallHostState extends ConsumerState<CallHost>
           ),
         ),
       ),
-      if (island)
+      if (island && !windowed)
         Positioned(
           top: media.padding.top + 4,
           left: 10,
@@ -348,28 +439,36 @@ class _CallHostState extends ConsumerState<CallHost>
       // mute and the red button, so the window carries none.
       if (island && pictureAway != null)
         Positioned.fill(
-          child: _FloatingPicture(
-            margins: EdgeInsets.fromLTRB(
-              12,
-              media.padding.top + CallIsland.reservedHeight + 8,
-              12,
-              AppShell.barTop(context) + 8,
-            ),
-            size: smallPictureSize(_awayAspect),
-            duration: AppMotion.entrance,
-            corner: Alignment.topRight,
-            onTap: () => setState(() => _minimized = false),
-            child: Semantics(
-              button: true,
-              label: call.name,
-              excludeSemantics: true,
-              child: _PictureFrame(
-                child: _VideoSurface(
-                  stream: pictureAway,
-                  mirror: identical(pictureAway, call.localVideo) &&
-                      !PlatformInfo.isMobile &&
-                      call.frontCamera,
-                  onAspect: _noteAwayAspect,
+          child: Offstage(
+            offstage: windowed,
+            child: _FloatingPicture(
+              margins: EdgeInsets.fromLTRB(
+                12,
+                media.padding.top + CallIsland.reservedHeight + 8,
+                12,
+                AppShell.barTop(context) + 8,
+              ),
+              size: smallPictureSize(_awayAspect),
+              duration: AppMotion.entrance,
+              corner: Alignment.topRight,
+              onTap: () => setState(() => _minimized = false),
+              child: Semantics(
+                button: true,
+                label: call.name,
+                excludeSemantics: true,
+                child: _PictureFrame(
+                  child: _VideoSurface(
+                    stream: pictureAway,
+                    mirror: identical(pictureAway, call.localVideo) &&
+                        !PlatformInfo.isMobile &&
+                        call.frontCamera,
+                    onAspect: (aspect) {
+                      _noteAwayAspect(aspect);
+                      if (identical(pictureAway, theirs)) {
+                        _noteTheirAspect(aspect);
+                      }
+                    },
+                  ),
                 ),
               ),
             ),
@@ -379,13 +478,20 @@ class _CallHostState extends ConsumerState<CallHost>
         Positioned.fill(
           // On its way down it no longer takes touches: the app underneath is
           // already the one being used.
-          child: IgnorePointer(
-            ignoring: !expanded,
-            child: SlideTransition(
-              position: _slide,
-              child: RepaintBoundary(child: screen),
+          child: Offstage(
+            offstage: windowed,
+            child: IgnorePointer(
+              ignoring: !expanded,
+              child: SlideTransition(
+                position: _slide,
+                child: RepaintBoundary(child: screen),
+              ),
             ),
           ),
+        ),
+      if (windowed)
+        Positioned.fill(
+          child: _WindowPicture(call: call, onAspect: _noteTheirAspect),
         ),
     ]);
   }
@@ -742,6 +848,37 @@ class _FloatingPictureState extends State<_FloatingPicture> {
       );
 }
 
+/// All that Android's picture-in-picture window shows of a call: their
+/// picture, edge to edge, and nothing to press — the window has its own
+/// buttons, and a finger cannot hit anything this small anyway. Their face
+/// while their picture is not coming, so a camera turned off for a moment
+/// leaves somebody in the window rather than a black square.
+class _WindowPicture extends StatelessWidget {
+  const _WindowPicture({required this.call, required this.onAspect});
+
+  final CallController call;
+  final ValueChanged<double> onAspect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theirs = call.active ? call.remoteVideo : null;
+    return IgnorePointer(
+      child: ColoredBox(
+        color: Colors.black,
+        child: theirs != null
+            ? _VideoSurface(stream: theirs, onAspect: onAspect)
+            : Center(
+                child: PeerAvatar(
+                  peerId: call.peerId ?? '',
+                  label: call.name,
+                  size: 64,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
 /// The rounded, hairlined frame both floating pictures share, fading in as it
 /// appears. It goes at once: fading it out would keep a renderer on a stream
 /// the camera has already let go of, for the sake of 200 ms.
@@ -785,12 +922,21 @@ double smallPictureBottom({
 }
 
 class CallScreen extends ConsumerStatefulWidget {
-  const CallScreen({super.key, required this.call, this.onMinimize});
+  const CallScreen({
+    super.key,
+    required this.call,
+    this.onMinimize,
+    this.onTheirAspect,
+  });
 
   /// Folds the screen into [CallIsland]. Null while that is not allowed — a
   /// call still ringing here, or one already over.
   final VoidCallback? onMinimize;
   final CallController call;
+
+  /// Told their picture's width over height, big or small, for the shape of
+  /// the phone's picture-in-picture window.
+  final ValueChanged<double>? onTheirAspect;
 
   @override
   ConsumerState<CallScreen> createState() => _CallScreenState();
@@ -1056,7 +1202,11 @@ class _CallScreenState extends ConsumerState<CallScreen> {
         children: [
           if (big != null) ...[
             Positioned.fill(
-              child: _VideoSurface(stream: big, mirror: mirrorBig),
+              child: _VideoSurface(
+                stream: big,
+                mirror: mirrorBig,
+                onAspect: identical(big, remote) ? widget.onTheirAspect : null,
+              ),
             ),
             // Only at the top, for the name on a white wall behind somebody.
             // There was a matching one under the buttons, and it read as a
@@ -1311,7 +1461,12 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                   child: _VideoSurface(
                     stream: small,
                     mirror: mirrorSmall,
-                    onAspect: _noteSmallAspect,
+                    onAspect: (aspect) {
+                      _noteSmallAspect(aspect);
+                      if (identical(small, remote)) {
+                        widget.onTheirAspect?.call(aspect);
+                      }
+                    },
                   ),
                 ),
               ),

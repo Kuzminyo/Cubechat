@@ -156,8 +156,25 @@ final _neverSpoken = DateTime.fromMillisecondsSinceEpoch(0);
 /// arrived after the chat's read marker. With no marker (never opened), every
 /// inbound message is unread — opening the chat sets the marker and clears it.
 /// Public so the counting rule can be unit-tested without a Hive-backed store.
-int unreadMessageCount(List<Message> msgs, DateTime? lastReadAt) {
+///
+/// [late] are the ones the marker is wrong about — written before it, arrived
+/// after it (`ReadMarkersController.lateUnreadIds`). Nearly always empty, so
+/// the walk it takes is not one the cache below has to spare anybody.
+int unreadMessageCount(
+  List<Message> msgs,
+  DateTime? lastReadAt, {
+  Set<String> late = const <String>{},
+}) {
   if (msgs.isEmpty) return 0;
+  final counted = _unreadPastMarker(msgs, lastReadAt);
+  if (late.isEmpty || lastReadAt == null) return counted;
+  return counted +
+      msgs
+          .where((m) => !m.sentAt.isAfter(lastReadAt) && late.contains(m.wireId))
+          .length;
+}
+
+int _unreadPastMarker(List<Message> msgs, DateTime? lastReadAt) {
   final cached = _unreadCache[msgs];
   if (cached != null && cached.lastReadAt == lastReadAt) return cached.count;
 
@@ -220,6 +237,9 @@ typedef _RowKey = (
   Locale,
   // Whether the offensive-content filter is on.
   bool,
+  // The unread count, which can change with no marker and no list moving: a
+  // late message is read by being removed from a set.
+  int,
 );
 
 class _CachedRow {
@@ -290,6 +310,7 @@ final allChatsProvider = Provider<List<Chat>>((ref) {
   final favorites = ref.watch(favoritesControllerProvider);
   final pinnedChats = ref.watch(pinnedChatsControllerProvider);
   final readMarkers = ref.watch(readMarkersControllerProvider);
+  final reads = ref.read(readMarkersControllerProvider.notifier);
   final drafts = ref.watch(draftsControllerProvider);
   final aliases = ref.watch(contactAliasesControllerProvider);
 
@@ -338,9 +359,11 @@ final allChatsProvider = Provider<List<Chat>>((ref) {
     // the conversation last was. New ones never reach history at all; this
     // skips the ones an older build already filed there.
     final last = msgs != null ? lastVisibleMessage(msgs) : summary?.last;
+    final late = reads.lateUnreadIds(peer.pubkeyHex);
     final unread = msgs != null
-        ? unreadMessageCount(msgs, readMarkers[peer.pubkeyHex])
-        : summary?.unreadAfter(readMarkers[peer.pubkeyHex]) ?? 0;
+        ? unreadMessageCount(msgs, readMarkers[peer.pubkeyHex], late: late)
+        : (summary?.unreadAfter(readMarkers[peer.pubkeyHex]) ?? 0) +
+            late.length;
     // No longer suppressed by presence. It used to read `!isOnline && ...`, so
     // that a tile said either "online" or "via mesh" and never both; the two
     // consumers that care still prefer presence when it is true, and now they
@@ -384,6 +407,7 @@ final allChatsProvider = Provider<List<Chat>>((ref) {
       // The preview folds a rude line from a stranger; flipping the filter
       // has to redraw the rows it already cached.
       filterEnabled,
+      unread,
     );
     final cached = _rowCache[peer];
     if (cached != null && cached.key == key) return cached.chat;
@@ -457,7 +481,11 @@ final allChatsProvider = Provider<List<Chat>>((ref) {
         ? allMsgs
         : allMsgs.where((message) => !suppressed(message)).toList();
     final last = msgs.isNotEmpty ? msgs.last : null;
-    final unread = unreadMessageCount(msgs, readMarkers[ch.name]);
+    final unread = unreadMessageCount(
+      msgs,
+      readMarkers[ch.name],
+      late: reads.lateUnreadIds(ch.name),
+    );
     final draft = drafts[ch.name];
     final hideOffensive = last != null &&
         shouldFilter(
@@ -3396,7 +3424,7 @@ Future<void> _deleteChat(
     'delete ${chat.id} (channel=${chat.isChannel}, alsoForThem=$alsoForThem)',
   );
 
-  await messages.clearForChat(chat.id);
+  await messages.clearForChat(chat.id, leaving: chat.isChannel);
   await favorites.forget(chat.id);
   await pinnedChats.forget(chat.id);
   await folders.forgetChat(chat.id);
