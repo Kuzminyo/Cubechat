@@ -32,17 +32,18 @@ class _Media implements CallMedia {
   }) async =>
       'offer';
   @override
-  bool get videoPossible => false;
+  bool get videoPossible => _theirPicture != null;
+  bool _camera = false;
   @override
-  Future<bool> setCamera(bool on) async => on;
+  Future<bool> setCamera(bool on) async => _camera = on;
   @override
   Future<void> switchCamera() async {}
   @override
-  bool get cameraOpen => false;
+  bool get cameraOpen => _camera;
   @override
   bool get frontCamera => true;
   @override
-  MediaStream? get localVideo => null;
+  MediaStream? get localVideo => _camera ? _ourPicture : null;
   @override
   MediaStream? get remoteVideo => _theirPicture;
   @override
@@ -67,18 +68,24 @@ class _Media implements CallMedia {
 /// Their picture as every call's media reports it; null is a voice call.
 MediaStream? _theirPicture;
 
+/// Our camera's, while it is on.
+final _ourPicture = _Stream('our');
+
 class _Stream extends Fake implements MediaStream {
+  _Stream([this.whose = 'their']);
+  final String whose;
   @override
-  String get id => 'their-stream';
+  String get id => '$whose-stream';
   @override
   String get ownerTag => 'pc';
   @override
-  List<MediaStreamTrack> getVideoTracks() => [_Track()];
+  List<MediaStreamTrack> getVideoTracks() => [_Track('$whose-video')];
 }
 
 class _Track extends Fake implements MediaStreamTrack {
+  _Track(this.id);
   @override
-  String get id => 'their-video';
+  final String id;
 }
 
 /// flutter_webrtc's renderer, answered without a platform: a texture id, and
@@ -770,7 +777,7 @@ void main() {
       expect(
         find.byType(RTCVideoView),
         findsOneWidget,
-        reason: 'their picture, and only theirs',
+        reason: 'their picture, and only theirs while our camera is off',
       );
 
       pip.open.value = false;
@@ -782,6 +789,124 @@ void main() {
       call.hangUp();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('has ours small in the corner, and its buttons work the call',
+        (tester) async {
+      _theirPicture = _Stream();
+      pip = NoCallPictureInPicture(drawsApp: true);
+      await talking(tester);
+      expect(pip.requests.last.buttons!.muted, isFalse);
+      expect(pip.requests.last.buttons!.cameraOn, isFalse);
+      expect(pip.requests.last.ourTrack, isNull);
+
+      pip.open.value = true;
+      await tester.pump();
+      Future<void> press(CallPictureAction action) async {
+        pip.onAction!(action);
+        await tester.pump();
+        // The renderer's texture comes back over a channel.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+
+      await press(CallPictureAction.camera);
+      expect(call.cameraOn, isTrue);
+      expect(pip.requests.last.buttons!.cameraOn, isTrue);
+      expect(pip.requests.last.ourTrack, 'our-video');
+      final pictures = find.byType(RTCVideoView);
+      expect(pictures, findsNWidgets(2));
+      final window = tester.getRect(pictures.first);
+      final ours = tester.getRect(pictures.last);
+      expect(window.contains(ours.topLeft), isTrue);
+      expect(window.contains(ours.bottomRight), isTrue);
+      expect(ours.height, lessThanOrEqualTo(window.height / 3 + 0.01));
+
+      await press(CallPictureAction.camera);
+      expect(call.cameraOn, isFalse);
+      expect(find.byType(RTCVideoView), findsOneWidget);
+
+      await press(CallPictureAction.mute);
+      expect(call.micMuted, isTrue);
+      expect(pip.requests.last.buttons!.muted, isTrue);
+
+      await press(CallPictureAction.end);
+      expect(call.active, isFalse);
+      expect(
+        pip.requests.last,
+        CallPictureRequest.none,
+        reason: 'the window closes with the call',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('has no camera button in a call that cannot carry a picture',
+        (tester) async {
+      await talking(tester);
+      expect(pip.requests.last.buttons!.cameraOn, isNull);
+      call.hangUp();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    test('keeps ours to a third of the window, whatever its shape', () {
+      final upright = windowSelfSize(const Size(180, 320), 9 / 16);
+      expect(upright.width, closeTo(60, 0.01));
+      expect(upright.width / upright.height, closeTo(9 / 16, 0.001));
+      final wide = windowSelfSize(const Size(320, 180), 9 / 16);
+      expect(wide.height, closeTo(60, 0.01));
+      expect(wide.width / wide.height, closeTo(9 / 16, 0.001));
+    });
+
+    test('speaks the channel both ways', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('test/call_pip');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final sent = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        sent.add(call.arguments);
+        return null;
+      });
+      final window = PlatformCallPictureInPicture(channel: channel);
+      final pressed = <CallPictureAction>[];
+      window.onAction = pressed.add;
+      window.request(
+        callPictureRequest(
+          active: true,
+          theirTrack: 't',
+          ourTrack: 'o',
+          aspect: 0.5,
+          buttons: const CallPictureButtons(
+            muted: true,
+            cameraOn: false,
+            muteLabel: 'Mic',
+            cameraLabel: 'Cam',
+            endLabel: 'End',
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(sent.single, {
+        'live': true,
+        'track': 't',
+        'ours': 'o',
+        'aspect': 0.5,
+        'muted': true,
+        'camera': false,
+        'labels': {'mute': 'Mic', 'camera': 'Cam', 'end': 'End'},
+      });
+      for (final name in ['mute', 'camera', 'end', 'nonsense']) {
+        await messenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(MethodCall('action', name)),
+          (_) {},
+        );
+      }
+      expect(pressed, CallPictureAction.values);
+      messenger.setMockMethodCallHandler(channel, null);
     });
 
     /// What app.dart does when a message notification is tapped.

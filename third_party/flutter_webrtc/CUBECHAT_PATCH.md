@@ -120,9 +120,22 @@ they are, so the mirror changes with the very frame the lens does.
 
 Old builds on the other end simply receive the mirrored picture.
 
+## The camera goes on behind the call's small window (2026-12-22)
+
+iOS only, `FlutterRTCMediaStream.m` in `ios/Classes/` and the identical
+`common/darwin/Classes/`. Leaving the app during a video call opens the phone's
+picture-in-picture window (`ios/Runner/CubechatCallPictureInPicture.swift`), and
+iOS stopped the camera at that moment: the other side lost our picture. The
+capture session now sets `multitaskingCameraAccessEnabled` before it starts,
+where `isMultitaskingCameraAccessSupported` says yes. Apple's header: on iOS 18
+and later that is every app with the `voip` background mode, which we have, and
+it needs no entitlement; on iOS 16 and 17, only some iPads. Elsewhere the camera
+stops as before. Not tried on a phone yet; the log says
+`cubechat: camera while multitasking …` either way.
+
 ## Upgrading
 
-Take the new version from the pub cache, reapply all seven changes (including
+Take the new version from the pub cache, reapply all eight changes (including
 the Windows and macOS trees above, from the new version), and check:
 
 ```bash

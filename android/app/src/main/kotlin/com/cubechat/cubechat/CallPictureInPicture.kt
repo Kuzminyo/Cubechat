@@ -1,11 +1,20 @@
 package com.cubechat.cubechat
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Rational
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -25,6 +34,13 @@ import io.flutter.plugin.common.MethodChannel
  * Only a call with their picture arriving arms the window, so a voice call
  * never opens one. Back to Dart: `open` with whether the window is up.
  *
+ * A tap on the window brings up its buttons — the microphone, the camera and
+ * the red one, "like in Telegram" (2026-12-22). The system draws them and
+ * enlarges the window for them itself: no touch inside it ever reaches the
+ * app, so they are [RemoteAction]s and not Flutter's. Dart sends what they
+ * show (`muted`, `camera`, null without a camera button, and `labels`) and
+ * hears a press as `action` with `mute`, `camera` or `end`.
+ *
  * Android 12 and later enter on their own as the app goes (`setAutoEnterEnabled`),
  * which is what makes the shrink follow the home gesture smoothly. Android 8
  * to 11 have no such flag, and [onUserLeaveHint] asks instead. Below 8 there is
@@ -32,6 +48,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 class CallPictureInPicture(private val activity: Activity) {
     private var channel: MethodChannel? = null
+    private var presses: BroadcastReceiver? = null
 
     fun attach(messenger: BinaryMessenger) {
         channel = MethodChannel(messenger, CHANNEL).also { channel ->
@@ -41,15 +58,92 @@ class CallPictureInPicture(private val activity: Activity) {
                         live = call.argument<Boolean>("live") ?: false
                         armed = live && call.argument<String>("track") != null
                         call.argument<Number>("aspect")?.toDouble()?.let { aspect = it }
+                        muted = call.argument<Boolean>("muted") ?: false
+                        camera = call.argument<Boolean>("camera")
+                        labels = call.argument<Map<String, String>>("labels") ?: emptyMap()
                         result.success(apply())
                     }
                     else -> result.notImplemented()
                 }
             }
         }
+        listen()
         // A new activity on the long-lived engine: Dart told the last one.
         apply()
         report(isInWindow())
+    }
+
+    fun detach() {
+        presses?.let {
+            try {
+                activity.unregisterReceiver(it)
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        presses = null
+    }
+
+    /** The window's buttons, pressed: each is a broadcast to this app alone. */
+    private fun listen() {
+        if (presses != null || !supported()) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val pressed = intent.getStringExtra(EXTRA_BUTTON) ?: return
+                channel?.invokeMethod("action", pressed)
+            }
+        }
+        ContextCompat.registerReceiver(
+            activity,
+            receiver,
+            IntentFilter(ACTION_BUTTON),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        presses = receiver
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun buttons(): List<RemoteAction> {
+        if (!live) return emptyList()
+        val all = mutableListOf(
+            button(
+                MUTE,
+                1,
+                if (muted) R.drawable.ic_call_mic_off else R.drawable.ic_call_mic,
+            ),
+        )
+        camera?.let { on ->
+            all += button(
+                CAMERA,
+                2,
+                if (on) R.drawable.ic_call_camera else R.drawable.ic_call_camera_off,
+            )
+        }
+        all += button(END, 3, R.drawable.ic_call_decline)
+        // Android's own limit is three, but a vendor may set fewer. The red
+        // button is kept then: ending the call cannot wait for the app.
+        return all.takeLast(activity.maxNumPictureInPictureActions)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun button(name: String, code: Int, drawable: Int): RemoteAction {
+        val label = labels[name] ?: name
+        return RemoteAction(
+            // White whatever the glyph is: mic_off is dark, for its white disc
+            // on the lock screen, and not every vendor tints these itself.
+            Icon.createWithResource(activity, drawable).setTint(Color.WHITE),
+            label,
+            label,
+            PendingIntent.getBroadcast(
+                activity,
+                // Its own code: PendingIntents that differ only in an extra
+                // are one and the same.
+                code,
+                Intent(ACTION_BUTTON)
+                    .setPackage(activity.packageName)
+                    .putExtra(EXTRA_BUTTON, name),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
     }
 
     /** Whether this phone, and the person's settings for this app, allow it. */
@@ -63,6 +157,7 @@ class CallPictureInPicture(private val activity: Activity) {
         val clamped = aspect.coerceIn(1 / 2.38, 2.38)
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(Rational((clamped * 10_000).toInt(), 10_000))
+            .setActions(buttons())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(armed)
         }
@@ -128,5 +223,14 @@ class CallPictureInPicture(private val activity: Activity) {
         private var live = false
         private var armed = false
         private var aspect = 9.0 / 16.0
+        private var muted = false
+        private var camera: Boolean? = null
+        private var labels: Map<String, String> = emptyMap()
+
+        private const val ACTION_BUTTON = "com.cubechat.cubechat.CALL_PIP_BUTTON"
+        private const val EXTRA_BUTTON = "button"
+        private const val MUTE = "mute"
+        private const val CAMERA = "camera"
+        private const val END = "end"
     }
 }

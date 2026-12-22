@@ -29,8 +29,18 @@ import flutter_webrtc
 /// takes no touches: the system wants a visible view in the window to start
 /// from, and the whole screen is where the call's picture is.
 ///
-/// Dart to here, on `cubechat/call_pip`: `update` with `live`, `track` and
-/// `aspect`. Here to Dart: `open` with whether the window is up.
+/// Our own picture sits small in the window's corner while our camera is on
+/// ("like in Telegram", 2026-12-22). The camera goes on capturing behind the
+/// window on iOS 18 and later, where an app with the `voip` background mode may
+/// (`multitaskingCameraAccess`, set in the vendored flutter_webrtc). Before
+/// that the system stops it as the app leaves, and the corner goes empty.
+///
+/// The window has no buttons for the microphone or the camera, as Android's
+/// has: the system draws its own two, close and back to the app, there is no
+/// way to add one, and no touch reaches the views in here.
+///
+/// Dart to here, on `cubechat/call_pip`: `update` with `live`, `track`, `ours`
+/// and `aspect`. Here to Dart: `open` with whether the window is up.
 final class CubechatCallPictureInPicture: NSObject {
   static let shared = CubechatCallPictureInPicture()
   static let channelName = "cubechat/call_pip"
@@ -43,19 +53,27 @@ final class CubechatCallPictureInPicture: NSObject {
   /// Their picture's track, while it is arriving.
   private var trackId: String?
 
+  /// Our camera's track, while it is on.
+  private var ourTrackId: String?
+
   /// Width over height of their picture, upright.
   private var aspect: CGFloat = 9.0 / 16.0
 
   private var controller: AVPictureInPictureController?
   private var source: UIView?
   private var content: UIViewController?
-  private let picture = CallPictureView()
-  private lazy var feed = CallFrameFeed(view: picture) { [weak self] aspect in
+  private let window = CallWindowView()
+  private var picture: CallPictureView { window.theirs }
+  private lazy var feed = CallFrameFeed(view: window.theirs) { [weak self] aspect in
     self?.setAspect(aspect)
+  }
+  private lazy var ourFeed = CallFrameFeed(view: window.ours) { [weak self] aspect in
+    self?.window.ourAspect = aspect
   }
 
   /// The track the feed is on now.
   private var fed: RTCVideoTrack?
+  private var ourFed: RTCVideoTrack?
 
   /// Between the window starting to open and being open. The controller does
   /// not count it as active yet, and a stop asked for now is lost: whoever
@@ -74,6 +92,7 @@ final class CubechatCallPictureInPicture: NSObject {
       self.update(
         live: args?["live"] as? Bool ?? false,
         trackId: args?["track"] as? String,
+        ourTrackId: args?["ours"] as? String,
         aspect: (args?["aspect"] as? NSNumber)?.doubleValue
       )
       result(self.controller != nil)
@@ -85,11 +104,26 @@ final class CubechatCallPictureInPicture: NSObject {
       name: UIApplication.didBecomeActiveNotification,
       object: nil
     )
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(cameraInterrupted),
+      name: .AVCaptureSessionWasInterrupted,
+      object: nil
+    )
   }
 
-  private func update(live: Bool, trackId: String?, aspect: Double?) {
+  /// The system took the camera away: another app's, or this one gone to the
+  /// background before iOS 18. The corner would hold the last frame, as if we
+  /// were still being seen; it empties instead, and fills with the next frame.
+  /// Posted on the capture session's own queue.
+  @objc private func cameraInterrupted() {
+    DispatchQueue.main.async { [weak self] in self?.window.ours.clear() }
+  }
+
+  private func update(live: Bool, trackId: String?, ourTrackId: String?, aspect: Double?) {
     self.live = live
     self.trackId = live ? trackId : nil
+    self.ourTrackId = live ? ourTrackId : nil
     if let aspect, aspect.isFinite, aspect > 0, fed == nil {
       setAspect(CGFloat(aspect))
     }
@@ -105,7 +139,10 @@ final class CubechatCallPictureInPicture: NSObject {
     // Made the first time their picture arrives, not for a voice call.
     if trackId != nil { makeController() }
     controller?.canStartPictureInPictureAutomaticallyFromInline = self.trackId != nil
-    if starting || controller?.isPictureInPictureActive == true { feedTrack() }
+    if starting || controller?.isPictureInPictureActive == true {
+      feedTrack()
+      feedOurs()
+    }
   }
 
   private func makeController() {
@@ -122,9 +159,9 @@ final class CubechatCallPictureInPicture: NSObject {
 
     let content = AVPictureInPictureVideoCallViewController()
     content.view.backgroundColor = .black
-    picture.frame = content.view.bounds
-    picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    content.view.addSubview(picture)
+    window.frame = content.view.bounds
+    window.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    content.view.addSubview(window)
     content.preferredContentSize = Self.size(for: aspect)
 
     let controller = AVPictureInPictureController(
@@ -138,13 +175,12 @@ final class CubechatCallPictureInPicture: NSObject {
 
   private func tearDown() {
     starting = false
-    unfeed()
+    empty()
     controller?.delegate = nil
     controller = nil
     content = nil
     source?.removeFromSuperview()
     source = nil
-    picture.clear()
   }
 
   /// Back in the app, from anywhere: the call screen is there, and a window
@@ -174,6 +210,37 @@ final class CubechatCallPictureInPicture: NSObject {
     picture.accepting = true
     track.add(feed)
     fed = track
+  }
+
+  private func feedOurs() {
+    guard let ourTrackId else {
+      unfeedOurs()
+      return
+    }
+    if ourFed?.trackId == ourTrackId { return }
+    unfeedOurs()
+    guard let track = (FlutterWebRTCPlugin.sharedSingleton()?.localTracks?[ourTrackId]
+      as? LocalVideoTrack)?.videoTrack
+    else {
+      NSLog("cubechat: picture-in-picture found no camera track %@", ourTrackId)
+      return
+    }
+    window.ours.accepting = true
+    track.add(ourFeed)
+    ourFed = track
+  }
+
+  private func unfeedOurs() {
+    ourFed?.remove(ourFeed)
+    ourFed = nil
+    window.ours.accepting = false
+    window.ours.clear()
+  }
+
+  private func empty() {
+    unfeed()
+    unfeedOurs()
+    picture.clear()
   }
 
   private func unfeed() {
@@ -211,6 +278,7 @@ extension CubechatCallPictureInPicture: AVPictureInPictureControllerDelegate {
   ) {
     starting = true
     feedTrack()
+    feedOurs()
     report(true)
   }
 
@@ -230,8 +298,7 @@ extension CubechatCallPictureInPicture: AVPictureInPictureControllerDelegate {
   ) {
     NSLog("cubechat: picture-in-picture failed to start: %@", error.localizedDescription)
     starting = false
-    unfeed()
-    picture.clear()
+    empty()
     report(false)
     if !live { tearDown() }
   }
@@ -240,8 +307,7 @@ extension CubechatCallPictureInPicture: AVPictureInPictureControllerDelegate {
     _ pictureInPictureController: AVPictureInPictureController
   ) {
     starting = false
-    unfeed()
-    picture.clear()
+    empty()
     report(false)
     if !live { tearDown() }
   }
@@ -254,6 +320,46 @@ extension CubechatCallPictureInPicture: AVPictureInPictureControllerDelegate {
     // The app is already coming forward; the call screen comes back when Dart
     // hears the window has gone.
     completionHandler(true)
+  }
+}
+
+/// What the window shows: their picture edge to edge, and ours small in the
+/// bottom corner while there is one.
+final class CallWindowView: UIView {
+  let theirs = CallPictureView()
+  let ours = CallPictureView(hidesWhenEmpty: true)
+
+  /// Width over height of our picture, upright.
+  var ourAspect: CGFloat = 9.0 / 16.0 {
+    didSet { setNeedsLayout() }
+  }
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    addSubview(theirs)
+    addSubview(ours)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("not from a storyboard")
+  }
+
+  /// The person can pull the window to any size, so ours is a share of it:
+  /// never more than a third either way, as `windowSelfSize` in
+  /// call_screen.dart has it for Android.
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    theirs.frame = bounds
+    let width = min(bounds.width / 3, bounds.height / 3 * ourAspect)
+    let height = width / ourAspect
+    let gap = min(bounds.width, bounds.height) * 0.05
+    ours.frame = CGRect(
+      x: bounds.maxX - gap - width,
+      y: bounds.maxY - gap - height,
+      width: width,
+      height: height
+    )
+    ours.layer.cornerRadius = width * 0.15
   }
 }
 
@@ -276,8 +382,13 @@ final class CallPictureView: UIView {
     return image
   }()
 
-  override init(frame: CGRect) {
-    super.init(frame: frame)
+  /// Not there at all until a frame arrives, rather than a black square.
+  private let hidesWhenEmpty: Bool
+
+  init(hidesWhenEmpty: Bool = false) {
+    self.hidesWhenEmpty = hidesWhenEmpty
+    super.init(frame: .zero)
+    isHidden = hidesWhenEmpty
     backgroundColor = .black
     clipsToBounds = true
     video.displayLayer.videoGravity = .resizeAspectFill
@@ -312,6 +423,7 @@ final class CallPictureView: UIView {
   /// On the main thread.
   func show(_ sample: CMSampleBuffer, rotation: RTCVideoRotation) {
     guard accepting else { return }
+    isHidden = false
     noPicture.isHidden = true
     if rotation != self.rotation {
       self.rotation = rotation
@@ -328,6 +440,7 @@ final class CallPictureView: UIView {
   }
 
   func clear() {
+    isHidden = hidesWhenEmpty
     noPicture.isHidden = true
     if #available(iOS 17.0, *) {
       video.displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true)

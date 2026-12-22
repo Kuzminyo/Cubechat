@@ -261,6 +261,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         pushPlugin?.detach(this)
+        callPip.detach()
         super.onDestroy()
     }
 

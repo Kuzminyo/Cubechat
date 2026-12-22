@@ -29,6 +29,7 @@ import '../domain/call_record.dart';
 import '../domain/call_rules.dart';
 import '../domain/call_state_machine.dart';
 import 'call_media.dart';
+import 'call_picture_in_picture.dart';
 import 'call_tones.dart';
 import 'incoming_call_surface.dart';
 import 'turn_credentials_controller.dart';
@@ -1447,12 +1448,15 @@ final callControllerProvider = ChangeNotifierProvider<CallController>((ref) {
         !PlatformInfo.isMobile || await requestCallMicrophonePermission(),
     // Asked with a dialog only while the app is on screen: a call answered
     // from the lock screen has nowhere to put one, and the button asks again
-    // once the app is open.
+    // once the app is open. The phone's small window is no place for one
+    // either, though Android counts the app in it as `inactive`.
     camera: () async =>
         !PlatformInfo.isMobile ||
         await requestCallCameraPermission(
           ask: switch (WidgetsBinding.instance.lifecycleState) {
-            AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+            AppLifecycleState.resumed => true,
+            AppLifecycleState.inactive =>
+              !ref.read(callPictureInPictureProvider).open.value,
             _ => false,
           },
         ),

@@ -232,10 +232,26 @@ class _CallHostState extends ConsumerState<CallHost>
     WidgetsBinding.instance.addObserver(this);
     _makeSheet();
     _pip.open.addListener(_onWindow);
+    _pip.onAction = _onWindowButton;
     _chatOpened.addListener(_putAwayForChat);
   }
 
   late final ChatOpenedSignal _chatOpened = ref.read(chatOpenedSignalProvider);
+
+  /// The window's own buttons do what the call screen's do.
+  void _onWindowButton(CallPictureAction action) {
+    if (!mounted) return;
+    final call = ref.read(callControllerProvider);
+    if (!call.active) return;
+    switch (action) {
+      case CallPictureAction.mute:
+        unawaited(call.toggleMute());
+      case CallPictureAction.camera:
+        unawaited(call.toggleCamera());
+      case CallPictureAction.end:
+        call.hangUp();
+    }
+  }
 
   // Here rather than in the controller, which is plain Dart with no binding in
   // its tests. This widget lives as long as the app does, above the router.
@@ -295,6 +311,7 @@ class _CallHostState extends ConsumerState<CallHost>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pip.open.removeListener(_onWindow);
+    _pip.onAction = null;
     _chatOpened.removeListener(_putAwayForChat);
     _pip.request(CallPictureRequest.none);
     _holdBack(false);
@@ -352,17 +369,26 @@ class _CallHostState extends ConsumerState<CallHost>
     // Asked on every build and sent only when it changes: whether leaving the
     // app now should open the phone's window over the home screen.
     final theirs = call.active ? call.remoteVideo : null;
-    final theirTracks = theirs?.getVideoTracks() ?? const [];
+    final ours = call.active && call.cameraOn ? call.localVideo : null;
+    final t = AppLocalizations.of(context);
     _pip.request(
       callPictureRequest(
         active: call.active,
-        theirTrack: theirTracks.isEmpty ? null : theirTracks.first.id,
+        theirTrack: theirs?.getVideoTracks().firstOrNull?.id,
+        ourTrack: ours?.getVideoTracks().firstOrNull?.id,
         aspect: _theirAspect,
+        buttons: CallPictureButtons(
+          muted: call.micMuted,
+          cameraOn: call.canVideo ? call.cameraOn : null,
+          muteLabel: t.callMicrophone,
+          cameraLabel: t.callCamera,
+          endLabel: t.callEnd,
+        ),
       ),
     );
     // Android draws the app itself in that window, a few centimetres across:
-    // their picture fills it, and nothing else is drawn — no buttons, no
-    // island, no name. Everything underneath stays mounted, offstage, so the
+    // their picture fills it, ours sits in the corner, and nothing else is
+    // drawn — no island, no name. Its buttons are the system's. Everything underneath stays mounted, offstage, so the
     // call screen and the app are as they were when the window opens back.
     final windowed = _pip.drawsApp && _inWindow && call.peerId != null;
 
@@ -849,34 +875,90 @@ class _FloatingPictureState extends State<_FloatingPicture> {
 }
 
 /// All that Android's picture-in-picture window shows of a call: their
-/// picture, edge to edge, and nothing to press — the window has its own
-/// buttons, and a finger cannot hit anything this small anyway. Their face
-/// while their picture is not coming, so a camera turned off for a moment
-/// leaves somebody in the window rather than a black square.
-class _WindowPicture extends StatelessWidget {
+/// picture, edge to edge, ours small in the corner while our camera is on
+/// ("and my own small one, like in Telegram", 2026-12-22), and nothing to
+/// press — a touch in the window never reaches the app, and its buttons are
+/// the system's ([CallPictureButtons]). Their face while their picture is not
+/// coming, so a camera turned off for a moment leaves somebody in the window
+/// rather than a black square.
+class _WindowPicture extends StatefulWidget {
   const _WindowPicture({required this.call, required this.onAspect});
 
   final CallController call;
   final ValueChanged<double> onAspect;
 
   @override
+  State<_WindowPicture> createState() => _WindowPictureState();
+}
+
+class _WindowPictureState extends State<_WindowPicture> {
+  double _ourAspect = CallPictureRequest.defaultAspect;
+
+  void _noteOurAspect(double aspect) {
+    if (mounted && (aspect - _ourAspect).abs() > 0.01) {
+      setState(() => _ourAspect = aspect);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final call = widget.call;
     final theirs = call.active ? call.remoteVideo : null;
+    final ours = call.active && call.cameraOn ? call.localVideo : null;
     return IgnorePointer(
       child: ColoredBox(
         color: Colors.black,
-        child: theirs != null
-            ? _VideoSurface(stream: theirs, onAspect: onAspect)
-            : Center(
-                child: PeerAvatar(
-                  peerId: call.peerId ?? '',
-                  label: call.name,
-                  size: 64,
-                ),
-              ),
+        child: LayoutBuilder(
+          builder: (context, room) {
+            final size = windowSelfSize(room.biggest, _ourAspect);
+            final gap = room.biggest.shortestSide * 0.05;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (theirs != null)
+                  _VideoSurface(stream: theirs, onAspect: widget.onAspect)
+                else
+                  Center(
+                    child: PeerAvatar(
+                      peerId: call.peerId ?? '',
+                      label: call.name,
+                      size: 64,
+                    ),
+                  ),
+                if (ours != null)
+                  Positioned(
+                    right: gap,
+                    bottom: gap,
+                    width: size.width,
+                    height: size.height,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(size.width * 0.15),
+                      // Not mirrored here: a phone's front lens leaves its
+                      // frames mirrored already (see mirrorHere).
+                      child: _VideoSurface(
+                        stream: ours,
+                        onAspect: _noteOurAspect,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+/// How big our own picture is inside the phone's [window], for a camera of
+/// this width-to-height: a share of the window, since the person can pull it
+/// to any size, and never more than a third of it either way.
+/// `CallWindowView` in CubechatCallPictureInPicture.swift does the same.
+@visibleForTesting
+Size windowSelfSize(Size window, double aspect) {
+  final most = window / 3;
+  final width = math.min(most.width, most.height * aspect);
+  return Size(width, width / aspect);
 }
 
 /// The rounded, hairlined frame both floating pictures share, fading in as it

@@ -494,7 +494,19 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
     videoProcessingAdapter.mirrorsFront = YES;
 #endif
     self.videoCapturer = [[RTCCameraVideoCapturer alloc] initWithDelegate:videoProcessingAdapter];
-      
+#if TARGET_OS_IPHONE
+    // CubeChat: the camera goes on behind the call's picture-in-picture
+    // window. Has to be set before the session starts; see CUBECHAT_PATCH.md.
+    if (@available(iOS 16.0, *)) {
+      AVCaptureSession* session = self.videoCapturer.captureSession;
+      if (session.isMultitaskingCameraAccessSupported) {
+        session.multitaskingCameraAccessEnabled = YES;
+      }
+      NSLog(@"cubechat: camera while multitasking %@",
+            session.isMultitaskingCameraAccessEnabled ? @"on" : @"not offered");
+    }
+#endif
+
     AVCaptureDeviceFormat* selectedFormat = [self selectFormatForDevice:videoDevice
                                                             targetWidth:targetWidth
                                                            targetHeight:targetHeight];

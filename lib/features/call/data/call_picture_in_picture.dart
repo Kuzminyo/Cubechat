@@ -7,6 +7,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/util/debug_log.dart';
 import '../../../core/util/platform_info.dart';
 
+/// A button of the window, pressed.
+enum CallPictureAction { mute, camera, end }
+
+/// What the window's buttons show — "the microphone, the camera on and off,
+/// like in Telegram" (2026-12-22).
+///
+/// Android only. An iPhone's window for a call has the system's two buttons,
+/// close and back to the app, and no way to add one: `AVPictureInPictureController`
+/// offers none, and touches never reach the view inside it.
+@immutable
+class CallPictureButtons {
+  const CallPictureButtons({
+    required this.muted,
+    required this.cameraOn,
+    required this.muteLabel,
+    required this.cameraLabel,
+    required this.endLabel,
+  });
+
+  final bool muted;
+
+  /// Null when the call has no camera button — see `CallController.canVideo`.
+  final bool? cameraOn;
+
+  /// Read out by a screen reader; the window shows only the icons.
+  final String muteLabel;
+  final String cameraLabel;
+  final String endLabel;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CallPictureButtons &&
+      other.muted == muted &&
+      other.cameraOn == cameraOn &&
+      other.muteLabel == muteLabel &&
+      other.cameraLabel == cameraLabel &&
+      other.endLabel == endLabel;
+
+  @override
+  int get hashCode =>
+      Object.hash(muted, cameraOn, muteLabel, cameraLabel, endLabel);
+}
+
 /// What a call asks of the phone's own picture-in-picture window.
 ///
 /// "When I leave the app during a video call, their picture should stay on
@@ -19,7 +62,9 @@ class CallPictureRequest {
   const CallPictureRequest({
     required this.live,
     this.theirTrack,
+    this.ourTrack,
     this.aspect = defaultAspect,
+    this.buttons,
   });
 
   /// No call: any window still up is closed.
@@ -37,8 +82,15 @@ class CallPictureRequest {
   /// opens the window. Null in a voice call, which never opens one.
   final String? theirTrack;
 
+  /// Our camera's track while it is on, shown small in the window's corner.
+  /// It never opens the window by itself. Only iOS draws from it: on Android
+  /// the app is what the window shows, and draws it itself.
+  final String? ourTrack;
+
   /// Their picture's width over height.
   final double aspect;
+
+  final CallPictureButtons? buttons;
 
   /// Leaving the app opens the window.
   bool get armed => live && theirTrack != null;
@@ -48,14 +100,17 @@ class CallPictureRequest {
       other is CallPictureRequest &&
       other.live == live &&
       other.theirTrack == theirTrack &&
+      other.ourTrack == ourTrack &&
+      other.buttons == buttons &&
       (other.aspect - aspect).abs() < 0.01;
 
   @override
-  int get hashCode => Object.hash(live, theirTrack);
+  int get hashCode => Object.hash(live, theirTrack, ourTrack, buttons);
 
   @override
   String toString() =>
-      'CallPictureRequest(live: $live, track: $theirTrack, aspect: '
+      'CallPictureRequest(live: $live, track: $theirTrack, ours: $ourTrack, '
+      'aspect: '
       '${aspect.toStringAsFixed(2)})';
 }
 
@@ -69,11 +124,15 @@ CallPictureRequest callPictureRequest({
   required bool active,
   required String? theirTrack,
   required double aspect,
+  String? ourTrack,
+  CallPictureButtons? buttons,
 }) {
   if (!active) return CallPictureRequest.none;
   return CallPictureRequest(
     live: true,
     theirTrack: theirTrack,
+    ourTrack: ourTrack,
+    buttons: buttons,
     aspect: aspect.isFinite && aspect > 0
         ? aspect
         : CallPictureRequest.defaultAspect,
@@ -91,6 +150,9 @@ abstract class CallPictureInPicture {
   /// brings the call screen back.
   ValueListenable<bool> get open;
 
+  /// Told when a button of the window is pressed.
+  abstract ValueChanged<CallPictureAction>? onAction;
+
   void request(CallPictureRequest request);
 }
 
@@ -105,6 +167,9 @@ class NoCallPictureInPicture implements CallPictureInPicture {
   @override
   final ValueNotifier<bool> open = ValueNotifier(false);
 
+  @override
+  ValueChanged<CallPictureAction>? onAction;
+
   /// Every change asked for, for a test to read.
   final requests = <CallPictureRequest>[];
 
@@ -117,8 +182,9 @@ class NoCallPictureInPicture implements CallPictureInPicture {
 /// `cubechat/call_pip`: `MainActivity.kt` on Android,
 /// `CubechatCallPictureInPicture.swift` on iOS.
 ///
-/// Dart to there: `update` with `live`, `track` and `aspect`. There to Dart:
-/// `open` with whether the window is up.
+/// Dart to there: `update` with `live`, `track`, `ours`, `aspect` and what the
+/// buttons show. There to Dart: `open` with whether the window is up, and from
+/// Android `action` with the button pressed.
 class PlatformCallPictureInPicture implements CallPictureInPicture {
   PlatformCallPictureInPicture({MethodChannel? channel})
       : _channel = channel ?? const MethodChannel('cubechat/call_pip') {
@@ -132,6 +198,9 @@ class PlatformCallPictureInPicture implements CallPictureInPicture {
 
   @override
   final ValueNotifier<bool> open = ValueNotifier(false);
+
+  @override
+  ValueChanged<CallPictureAction>? onAction;
 
   CallPictureRequest? _sent;
 
@@ -147,11 +216,22 @@ class PlatformCallPictureInPicture implements CallPictureInPicture {
   }
 
   Future<void> _send(CallPictureRequest request) async {
+    final buttons = request.buttons;
     try {
       await _channel.invokeMethod<void>('update', <String, Object?>{
         'live': request.live,
         'track': request.theirTrack,
+        'ours': request.ourTrack,
         'aspect': request.aspect,
+        if (buttons != null) ...{
+          'muted': buttons.muted,
+          'camera': buttons.cameraOn,
+          'labels': <String, String>{
+            CallPictureAction.mute.name: buttons.muteLabel,
+            CallPictureAction.camera.name: buttons.cameraLabel,
+            CallPictureAction.end.name: buttons.endLabel,
+          },
+        },
       });
     } catch (e) {
       // A phone without the feature, or with it turned off for the app in
@@ -170,6 +250,11 @@ class PlatformCallPictureInPicture implements CallPictureInPicture {
         );
       }
       open.value = now;
+    } else if (call.method == 'action') {
+      final action = CallPictureAction.values.asNameMap()[call.arguments];
+      if (action == null) return;
+      DebugLog.instance.log('CALL', '${action.name} pressed in the window');
+      onAction?.call(action);
     }
   }
 }
