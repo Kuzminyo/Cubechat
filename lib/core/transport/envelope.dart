@@ -19,7 +19,7 @@ import 'dart:typed_data';
 /// participant count) and keeps the per-frame overhead inside the BLE
 /// MTU budget.
 ///
-/// `ttl` (default 7, max-hops in bitchat-style mesh) is decremented by
+/// `ttl` (7 by default, [textTtl] for what people write) is decremented by
 /// every forwarding relay; when it hits 0 the frame is dropped. Direct-
 /// link chats can either set ttl=1 (no forwarding) or rely on the
 /// dedup cache to swallow loops.
@@ -49,7 +49,7 @@ class TransportEnvelope {
   /// unique-per-frame key for the dedup cache.
   final Uint8List msgId;
 
-  /// Hops remaining. Set to a default at the sender (7), each relay
+  /// Hops remaining. Set at the sender ([defaultTtl] or [textTtl]), each relay
   /// decrements before re-emitting.
   final int ttl;
 
@@ -68,6 +68,21 @@ class TransportEnvelope {
   /// Hop budget once this node is well connected. See [ttlForLinkCount].
   static const int denseTtl = 5;
 
+  /// Hop budget for what people write: the whole byte, so in practice no limit
+  /// (2026-12-26; it was [defaultTtl], and seven Bluetooth hops is a short
+  /// walk).
+  ///
+  /// The budget is not what stops such a frame. Every phone passes one
+  /// (origin, msgId) on once and drops it for the next hour (`DedupCache`), so
+  /// a frame dies when it has been everywhere; this number is the backstop for
+  /// a loop longer than that memory. Only small frames may spend it, and only
+  /// while the relaying phone is not busy — see `relayedTtl` in
+  /// `relay_policy.dart`.
+  ///
+  /// A build before 2026-12-26 cuts it to [defaultTtl] or [denseTtl] when it
+  /// relays, and shows no hop count for a frame that carries it.
+  static const int textTtl = 255;
+
   // New clients stamp the initial hop budget into the otherwise-random
   // message id. This keeps the wire header compatible with old clients while
   // letting the receiver calculate the actual route length.
@@ -78,13 +93,21 @@ class TransportEnvelope {
   int? get initialTtl {
     if (msgId[0] != _routeMarker0 || msgId[1] != _routeMarker1) return null;
     final value = msgId[2];
-    return value > 0 && value <= defaultTtl ? value : null;
+    return value > 0 && (value <= defaultTtl || value == textTtl)
+        ? value
+        : null;
   }
 
-  /// Number of radio links crossed before reaching this receiver.
+  /// Number of radio links crossed before reaching this receiver, or null when
+  /// that cannot be told.
+  ///
+  /// A [textTtl] frame that arrives with [defaultTtl] or less was cut by a
+  /// relay on the way — an older build, or a busy one — so the difference is
+  /// not a route length: two hops would read as "Mesh · 250 hops".
   int? get traversedHops {
     final initial = initialTtl;
     if (initial == null || ttl > initial) return null;
+    if (initial > defaultTtl && ttl <= defaultTtl) return null;
     return initial - ttl + 1;
   }
 
@@ -179,7 +202,8 @@ class TransportEnvelope {
       out[i] = _random.nextInt(256);
     }
     if (initialTtl != null) {
-      if (initialTtl <= 0 || initialTtl > defaultTtl) {
+      if (initialTtl <= 0 ||
+          (initialTtl > defaultTtl && initialTtl != textTtl)) {
         throw ArgumentError.value(initialTtl, 'initialTtl');
       }
       out[0] = _routeMarker0;

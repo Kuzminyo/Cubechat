@@ -48,6 +48,66 @@ void main() {
     });
   });
 
+  group('relayedTtl', () {
+    int relayed(int ttl, {int links = 2, int body = 300, bool room = true}) =>
+        relayedTtl(
+          ttl: ttl,
+          links: links,
+          bodyLength: body,
+          farAllowed: () => room,
+        );
+
+    test('a message keeps its budget, in a chain and in a crowd', () {
+      expect(relayed(254), 254);
+      expect(relayed(254, links: 9), 254);
+      expect(relayed(8, links: 9), 8);
+    });
+
+    test('a large frame does not, whatever budget it claims', () {
+      expect(relayed(254, body: relaySmallBodyMax + 1), 7);
+      expect(relayed(254, body: 4096, links: 9), 5);
+    });
+
+    test('a busy phone hands it on with the old budget', () {
+      expect(relayed(254, room: false), 7);
+      expect(relayed(254, room: false, links: 9), 5);
+    });
+
+    test('ordinary frames are capped by density as before, never raised', () {
+      expect(relayed(6), 6);
+      expect(relayed(6, links: 9), 5);
+      expect(relayed(1, links: 9), 1);
+      expect(relayed(0), 0);
+    });
+
+    test('ordinary frames do not spend the far budget', () {
+      var asked = 0;
+      relayedTtl(
+        ttl: 6,
+        links: 9,
+        bodyLength: 300,
+        farAllowed: () {
+          asked++;
+          return true;
+        },
+      );
+      expect(asked, 0);
+    });
+  });
+
+  test('FarFrameBudget runs out, and comes back with the next window', () {
+    var now = DateTime(2026, 12, 26);
+    final budget = FarFrameBudget(limit: 3, now: () => now);
+    expect(
+      [for (var i = 0; i < 5; i++) budget.take()],
+      [true, true, true, false, false],
+    );
+    now = now.add(const Duration(seconds: 9));
+    expect(budget.take(), isFalse);
+    now = now.add(const Duration(seconds: 1));
+    expect(budget.take(), isTrue);
+  });
+
   group('relayJitter', () {
     test('stays inside 10–220 ms when sparse and 10–400 ms when dense', () {
       final rng = Random(7);

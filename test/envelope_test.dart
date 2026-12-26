@@ -100,5 +100,33 @@ void main() {
           body: Uint8List(0));
       expect(legacy.traversedHops, isNull);
     });
+
+    test('a far-going text counts its hops, unless a relay cut its budget', () {
+      final sent = TransportEnvelope(
+        originPubkeyHash: Uint8List(8),
+        destPubkeyHash: Uint8List(8),
+        msgId:
+            TransportEnvelope.newMsgId(initialTtl: TransportEnvelope.textTtl),
+        ttl: TransportEnvelope.textTtl,
+        body: Uint8List(0),
+      );
+      expect(TransportEnvelope.decode(sent.encode()).traversedHops, 1);
+      expect(sent.withTtl(TransportEnvelope.textTtl - 11).traversedHops, 12);
+      // An older build relays it with 7, a dense one with 5: neither is a
+      // journey of 250 hops.
+      expect(sent.withTtl(7).traversedHops, isNull);
+      expect(sent.withTtl(5).traversedHops, isNull);
+    });
+
+    test('only the two budgets we use can be stamped', () {
+      expect(
+        () => TransportEnvelope.newMsgId(initialTtl: 8),
+        throwsArgumentError,
+      );
+      expect(
+        () => TransportEnvelope.newMsgId(initialTtl: 256),
+        throwsArgumentError,
+      );
+    });
   });
 }

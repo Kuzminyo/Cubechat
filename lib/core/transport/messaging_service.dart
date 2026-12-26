@@ -60,6 +60,7 @@ import 'contact_card.dart';
 import 'dedup_cache.dart';
 import 'store_forward_cache.dart';
 import 'envelope.dart';
+import 'mesh_routes.dart';
 import 'relay_policy.dart';
 import 'frame.dart';
 import 'frame_fragment.dart';
@@ -354,7 +355,7 @@ class MessagingService {
   static const int _cipherRadio = 0x05;
 
   /// Hop budget for a radio frame. Voice is for the people within reach of
-  /// the mesh, not seven hops out: every relayed broadcast waits a random
+  /// the mesh, not as far as a text goes: every relayed broadcast waits a random
   /// 10-220 ms before going on (`relay_policy.dart`), so each hop adds jitter
   /// to a chunk that is worthless 5 s late, and a flood of three frames a
   /// second costs `fanout ^ hops`. Applied with `min` against [_meshTtl], so a
@@ -480,6 +481,19 @@ class MessagingService {
   /// duplicate; capacity is generous enough for a busy event mesh.
   final DedupCache _dedup =
       DedupCache(capacity: 4096, ttl: const Duration(hours: 1));
+
+  /// Which neighbour leads to whom — see `mesh_routes.dart`.
+  final MeshRoutes _routes = MeshRoutes();
+
+  /// How much unlimited-range text this phone still relays — see
+  /// [FarFrameBudget].
+  final FarFrameBudget _farFrames = FarFrameBudget();
+
+  /// The first copy of a frame from [origin] arrived on [peerId]. A relay is
+  /// not a road through the mesh, so nothing is learned from one.
+  void _learnRoad(Uint8List origin, String peerId) {
+    if (peerId != _nostrPeerId) _routes.learn(origin, peerId);
+  }
 
   /// Opportunistic store-and-forward buffer: encrypted frames held for peers
   /// that aren't reachable right now, flushed when they next connect to us.
@@ -1920,10 +1934,14 @@ class MessagingService {
     // Mint the transport msgId up front so the local Message can record it as
     // its wireId — the stable handle a read receipt / reaction from the peer
     // will reference back.
+    //
+    // A map beacon ([transient]) is not something a person wrote: one per
+    // friend every 45 s keeps the ordinary budget.
+    final ttl = transient ? _meshTtl : _ttlFor(InnerPayloadType.text);
     final resendId = resendOf?.wireId;
     final msgId = resendId != null
         ? _hexDecodeBytes(resendId)
-        : TransportEnvelope.newMsgId(initialTtl: _meshTtl);
+        : TransportEnvelope.newMsgId(initialTtl: ttl);
     final msg = resendOf ??
         Message(
           id: 'm${DateTime.now().microsecondsSinceEpoch}',
@@ -2057,7 +2075,7 @@ class MessagingService {
         originPubkeyHash: myHash,
         destPubkeyHash: peerHash,
         msgId: msgId,
-        ttl: _meshTtl,
+        ttl: ttl,
         body: body,
       );
       // Pre-record our own msgId in the dedup cache so a reflected copy of
@@ -3694,7 +3712,9 @@ class MessagingService {
             channel,
             InnerPayloadType.receipt,
             receipt.encode(),
-            TransportEnvelope.newMsgId(initialTtl: _meshTtl),
+            TransportEnvelope.newMsgId(
+              initialTtl: _ttlFor(InnerPayloadType.receipt),
+            ),
           );
           fanout = await _broadcastChannelFrame(frame);
         } else {
@@ -4055,7 +4075,9 @@ class MessagingService {
         final channel =
             _ref.read(channelDirectoryProvider).byName(chatId);
         if (channel == null) return;
-        final msgId = TransportEnvelope.newMsgId(initialTtl: _meshTtl);
+        final msgId = TransportEnvelope.newMsgId(
+          initialTtl: _ttlFor(InnerPayloadType.reaction),
+        );
         final frame = await _buildChannelFrame(
             channel, InnerPayloadType.reaction, body, msgId);
         await _broadcastChannelFrame(frame);
@@ -5135,7 +5157,9 @@ class MessagingService {
           channel,
           InnerPayloadType.edit,
           body,
-          TransportEnvelope.newMsgId(initialTtl: _meshTtl),
+          TransportEnvelope.newMsgId(
+            initialTtl: _ttlFor(InnerPayloadType.edit),
+          ),
         );
         await _broadcastChannelFrame(frame);
       } else {
@@ -5182,7 +5206,9 @@ class MessagingService {
           channel,
           InnerPayloadType.delete,
           body,
-          TransportEnvelope.newMsgId(initialTtl: _meshTtl),
+          TransportEnvelope.newMsgId(
+            initialTtl: _ttlFor(InnerPayloadType.delete),
+          ),
         );
         await _broadcastChannelFrame(frame);
       } else {
@@ -5243,7 +5269,9 @@ class MessagingService {
           channel,
           InnerPayloadType.pin,
           body,
-          TransportEnvelope.newMsgId(initialTtl: _meshTtl),
+          TransportEnvelope.newMsgId(
+            initialTtl: _ttlFor(InnerPayloadType.pin),
+          ),
         );
         await _broadcastChannelFrame(frame);
       } else {
@@ -5431,7 +5459,9 @@ class MessagingService {
     }
     await _ensureCanPostToChannel(channel);
     final canonicalId = channel.name;
-    final msgId = TransportEnvelope.newMsgId(initialTtl: _meshTtl);
+    final msgId = TransportEnvelope.newMsgId(
+      initialTtl: _ttlFor(InnerPayloadType.text),
+    );
     final msg = Message(
       id: 'm${DateTime.now().microsecondsSinceEpoch}',
       chatId: canonicalId,
@@ -5924,7 +5954,9 @@ class MessagingService {
     final payload = ChannelPollPayload.create(question, options);
     await _ensureCanPostToChannel(channel);
 
-    final msgId = TransportEnvelope.newMsgId(initialTtl: _meshTtl);
+    final msgId = TransportEnvelope.newMsgId(
+      initialTtl: _ttlFor(InnerPayloadType.channelPoll),
+    );
     final message = Message(
       id: 'm${DateTime.now().microsecondsSinceEpoch}',
       chatId: channel.name,
@@ -5987,7 +6019,9 @@ class MessagingService {
       channel,
       InnerPayloadType.channelPoll,
       payload.encode(),
-      TransportEnvelope.newMsgId(initialTtl: _meshTtl),
+      TransportEnvelope.newMsgId(
+        initialTtl: _ttlFor(InnerPayloadType.channelPoll),
+      ),
     );
     await _broadcastChannelFrame(frame);
   }
@@ -6115,7 +6149,8 @@ class MessagingService {
     final identity = await _ref.read(identityProvider.future);
     final myHash = await _myPubkeyHash();
     final peerHash = await _peerPubkeyHash(peerPub);
-    final msgId = TransportEnvelope.newMsgId(initialTtl: _meshTtl);
+    final ttl = _ttlFor(type);
+    final msgId = TransportEnvelope.newMsgId(initialTtl: ttl);
     final ctx = SignedPayload.contextBytes(
       originPubkeyHash: myHash,
       destPubkeyHash: peerHash,
@@ -6134,7 +6169,7 @@ class MessagingService {
       originPubkeyHash: myHash,
       destPubkeyHash: peerHash,
       msgId: msgId,
-      ttl: _meshTtl,
+      ttl: ttl,
       body: body,
     );
     _dedup.acceptEnvelope(env);
@@ -6315,7 +6350,7 @@ class MessagingService {
       originPubkeyHash: myHash,
       destPubkeyHash: broadcast,
       msgId: msgId,
-      ttl: _meshTtl,
+      ttl: _ttlFor(type),
       body: _tagBody(_cipherChannel, channelBody),
     );
     _dedup.acceptEnvelope(env);
@@ -7931,6 +7966,7 @@ class MessagingService {
           .log('NOISE', 'drop transport: duplicate (origin+msgId)');
       return;
     }
+    if (!replaying) _learnRoad(env.originPubkeyHash, peerId);
 
     final isForMe = await _isAddressedToMe(env.destPubkeyHash, sentAt: sentAt);
     final addressedToMe = env.isBroadcast || isForMe;
@@ -10283,6 +10319,7 @@ class MessagingService {
       DebugLog.instance.log('MESH', 'drop announce: duplicate');
       return;
     }
+    _learnRoad(env.originPubkeyHash, peerId);
     // An off-mesh introduction is sealed to us (see [_announceOverNostrTo]); a
     // mesh broadcast is the bare signed bundle. The tag byte is unambiguous
     // because a plaintext announcement always opens with version 0x04.
@@ -10374,25 +10411,37 @@ class MessagingService {
     // a message into a storm — so the ceiling is re-applied at every hop, using
     // the density of whichever node is doing the forwarding. Only ever lowers
     // the ttl, so a deliberately short hop budget (a relay introduction rides
-    // at 1) is never inflated.
-    final cap = _meshTtl;
-    if (relayed.ttl > cap) {
-      relayed = relayed.withTtl(cap);
-    }
+    // at 1) is never inflated. A message somebody wrote is let through whole
+    // while this phone is not swamped — see [relayedTtl].
+    relayed = relayed.withTtl(
+      relayedTtl(
+        ttl: relayed.ttl,
+        links: _linkCount,
+        bodyLength: env.body.length,
+        farAllowed: _farFrames.take,
+      ),
+    );
     final bytes = Frame(type: outerType, payload: relayed.encode()).encode();
     // Somebody else's broadcast: a random pause, then only about log2 of our
     // direct links — see `relay_policy.dart` (bitchat's flood control).
     // Private frames keep going everywhere at once; they have one destination.
-    Set<String>? onlyClients;
-    if (env.isBroadcast) {
-      await Future<void>.delayed(relayJitter(linkCount: _linkCount));
-      if (_disposed) return;
-      final links = [
-        for (final e in _clients.entries)
-          if (e.key != excludePeerId && e.value.isReady) e.key,
-      ];
-      onlyClients = relayLinkSubset(links, env.msgId).toSet();
+    // Except the large ones, which take the known road — [_fanoutTowards].
+    if (!env.isBroadcast) {
+      final sent = await _fanoutTowards(
+        relayed,
+        bytes,
+        excludePeerId: excludePeerId,
+      );
+      _relayMeter.add('ttl=${relayed.ttl} fanout=$sent', bytes.length);
+      return;
     }
+    await Future<void>.delayed(relayJitter(linkCount: _linkCount));
+    if (_disposed) return;
+    final links = [
+      for (final e in _clients.entries)
+        if (e.key != excludePeerId && e.value.isReady) e.key,
+    ];
+    final onlyClients = relayLinkSubset(links, env.msgId).toSet();
     final fanout = await _fanoutAllLinks(
       bytes,
       excludePeerId: excludePeerId,
@@ -10891,6 +10940,28 @@ class MessagingService {
   /// corner of it is. See [TransportEnvelope.ttlForLinkCount].
   int get _meshTtl => TransportEnvelope.ttlForLinkCount(_linkCount);
 
+  /// Hop budget for a payload of [type] minted now.
+  ///
+  /// What people write to each other, and what changes it, has no practical
+  /// limit ([TransportEnvelope.textTtl]): one small frame per message.
+  /// Everything else keeps [_meshTtl] — media is dozens of large frames, and
+  /// typing, presence and AirDrop are about people nearby. AirDrop also *must*
+  /// stay at 7 or less: a build before 2026-12-26 cannot read a larger budget
+  /// in the message id, and one that cannot tell an offer came straight from
+  /// its sender may refuse it.
+  int _ttlFor(InnerPayloadType type) => switch (type) {
+        InnerPayloadType.text ||
+        InnerPayloadType.textReply ||
+        InnerPayloadType.receipt ||
+        InnerPayloadType.reaction ||
+        InnerPayloadType.edit ||
+        InnerPayloadType.delete ||
+        InnerPayloadType.pin ||
+        InnerPayloadType.channelPoll =>
+          TransportEnvelope.textTtl,
+        _ => _meshTtl,
+      };
+
   /// Data budget for one media chunk. A live direct link sizes to its real MTU;
   /// any other BLE link uses the conservative MTU (both keep one chunk ≈ one
   /// notify, which the peripheral fragmenter + 15 ms pacing rely on to not drop
@@ -11344,12 +11415,48 @@ class MessagingService {
           if (await _notifyFrameToPeripheral(frameBytes)) return true;
         } catch (_) {}
       }
-      if (await _fanoutAllLinks(frameBytes, excludePeerId: null) > 0) {
+      final env =
+          TransportEnvelope.decode(Frame.decode(frameBytes).payload);
+      if (await _fanoutTowards(env, frameBytes, excludePeerId: null) > 0) {
         return true;
       }
     }
     return _sendOverNostr(canonicalId, frameBytes,
         wakesPeer: wakesPeer, lane: lane);
+  }
+
+  /// Put a frame addressed to one person on the mesh: a photo or file chunk
+  /// on the one link that leads to them when a fresh road is known
+  /// (`mesh_routes.dart`), anything else — and any chunk whose road is unknown
+  /// or closed — on every link. Returns the number of links it went out on.
+  ///
+  /// Zero, with nothing sent, when the road leads back to [excludePeerId]: the
+  /// phone that handed us the frame is nearer to them than we are. That is
+  /// also what keeps a peripheral notify, which every subscribed central
+  /// hears, from turning back into a flood.
+  Future<int> _fanoutTowards(
+    TransportEnvelope env,
+    Uint8List bytes, {
+    required String? excludePeerId,
+  }) async {
+    final link = env.body.length > relaySmallBodyMax
+        ? _routes.towards(env.destPubkeyHash)
+        : null;
+    if (link != null) {
+      if (link == excludePeerId) return 0;
+      try {
+        final client = _clients[link];
+        if (client != null && client.isReady) {
+          if (await _writeFrameToClient(client, bytes)) return 1;
+        } else if (_ref.read(connectedCentralsProvider).contains(link)) {
+          if (await _notifyFrameToPeripheral(bytes)) return 1;
+        }
+      } catch (e) {
+        DebugLog.instance.log('MESH', 'known road failed ($e) — flooding');
+      }
+      _routes.forget(env.destPubkeyHash);
+    }
+    return _fanoutAllLinks(bytes, excludePeerId: excludePeerId);
   }
 
   Future<int> _fanoutAllLinks(

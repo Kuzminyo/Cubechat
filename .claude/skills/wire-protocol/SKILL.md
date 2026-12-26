@@ -150,13 +150,38 @@ ttl** — a deliberately short budget (a relay introduction rides at 1) must nev
 be inflated. Same numbers as bitchat (checked against its WHITEPAPER.md
 2026-09-29), which also stops at 7.
 
+Since 2026-12-26 that is the budget of everything **except what people write**.
+Text, replies, receipts, reactions, edits, deletes, pins and polls are minted
+with `textTtl` = 255 (`MessagingService._ttlFor`) and relays leave it alone in a
+crowd too (`relayedTtl` in `relay_policy.dart`). What stops such a frame is the
+dedup cache — each phone passes one (origin, msgId) on once an hour — not the
+ttl. Two conditions, both checked by the relay: the body is at most 2048 bytes,
+and this phone has relayed fewer than 40 such frames in 10 s
+(`FarFrameBudget`, an unmeasured guess); otherwise it gets the 7/5 budget.
+
+- The stamp in the msgId may be 1–7 or 255. **A build before that date reads
+  255 as "unknown"**: it shows no hop count, and without a session with the
+  sender it takes the frame for a relayed one. So anything the receiver only
+  accepts straight from its sender (AirDrop) must stay at 7 or less.
+- An old build cuts the ttl to 7/5 when it relays, so a 255 stamp with ttl <= 7
+  is "hops unknown", never "250 hops".
+
 Since 2026-09-29 a **relayed broadcast** (not our own send, not a directed
 frame) waits a random 10–220 ms (10–400 ms at 6+ links) and goes out on only
 ~log₂ of our client links, chosen by msgId — `relay_policy.dart`, bitchat's
 flood control. Up to two links are never thinned (a chain must not break), and
 the peripheral notify still reaches every subscribed central. Purely local: no
 byte on the wire changed. Don't "fix" a missing broadcast by removing it —
-measure first; reaching past 7 hops is directed routing, a separate project.
+measure first.
+
+A **directed frame over 2048 bytes** (a photo or file chunk) goes out on one
+link when the road is known — `mesh_routes.dart`, 2026-12-26. The road is the
+link the first copy of the newest frame from that person came in on, believed
+for five minutes; unknown, old or closed means a flood, as before. A phone whose
+road leads back to where the chunk came from drops it. **Do not route texts this
+way**: a text is marked delivered when a neighbour takes it and nothing
+acknowledges it across the mesh, so a closed road would lose it silently. A lost
+chunk is asked for again. Also purely local.
 
 ## Media chunking
 
