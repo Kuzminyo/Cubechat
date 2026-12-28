@@ -23,4 +23,4 @@ const String appVersion = '1.0.8';
 ///
 /// Verified inside `libapp.so` after every build — see `tool/build_apk.ps1`,
 /// which is what catches a build that silently reused an old snapshot.
-const String appBuildStamp = '2026-12-26-1.0.8-unlimited-hops';
+const String appBuildStamp = '2026-12-28-1.0.8-mesh-fixes';
