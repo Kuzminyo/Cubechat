@@ -153,12 +153,23 @@ be inflated. Same numbers as bitchat (checked against its WHITEPAPER.md
 Since 2026-12-26 that is the budget of everything **except what people write**.
 Text, replies, receipts, reactions, edits, deletes, pins and polls are minted
 with `textTtl` = 255 (`MessagingService._ttlFor`) and relays leave it alone in a
-crowd too (`relayedTtl` in `relay_policy.dart`). What stops such a frame is the
-dedup cache — each phone passes one (origin, msgId) on once an hour — not the
-ttl. Two conditions, both checked by the relay: the body is at most 2048 bytes,
-and this phone has relayed fewer than 40 such frames in 10 s
+crowd too (`relayedTtl` in `relay_policy.dart`). So are the commands that belong
+to them: `conversationClear`, `forwardedFrom`, `channelModeration`,
+`channelAdmin`, `channelAdminOnly`, `channelDelete`. What stops such a frame is
+the dedup cache — each phone passes one (origin, msgId) on once an hour — not
+the ttl. Two conditions, both checked by the relay: the body is at most 2048
+bytes, and this phone has relayed fewer than 40 such frames in 10 s
 (`FarFrameBudget`, an unmeasured guess); otherwise it gets the 7/5 budget.
 
+- **A room's read receipts keep the 7/5** (`_ttlFor(type, room: true)`). Every
+  reader broadcasts one per post, and a relay cannot tell them from texts, so
+  forty readers would empty `FarFrameBudget` for everybody.
+- **A room frame is published to the relays with `defaultTtl` at most**
+  (`_broadcastChannelOverNostr`). Each member publishes it to twenty contacts
+  more, phones forget it after an hour and relays keep it for days, so there the
+  ttl *is* what ends the flood. The copy kept for a neighbour who comes later
+  (`_rememberChannelFrame`) is cut the same way. Builds up to 1230 do not cut
+  either: one that heard a 255 frame over Bluetooth still publishes it with 254.
 - The stamp in the msgId may be 1–7 or 255. **A build before that date reads
   255 as "unknown"**: it shows no hop count, and without a session with the
   sender it takes the frame for a relayed one. So anything the receiver only
@@ -174,14 +185,19 @@ the peripheral notify still reaches every subscribed central. Purely local: no
 byte on the wire changed. Don't "fix" a missing broadcast by removing it —
 measure first.
 
-A **directed frame over 2048 bytes** (a photo or file chunk) goes out on one
-link when the road is known — `mesh_routes.dart`, 2026-12-26. The road is the
-link the first copy of the newest frame from that person came in on, believed
-for five minutes; unknown, old or closed means a flood, as before. A phone whose
-road leads back to where the chunk came from drops it. **Do not route texts this
-way**: a text is marked delivered when a neighbour takes it and nothing
-acknowledges it across the mesh, so a closed road would lose it silently. A lost
-chunk is asked for again. Also purely local.
+**The chunks of a file we send ourselves** go out on one link when the road is
+known — `mesh_routes.dart`, `_sendDownRoad`. The road is the link the first copy
+of the newest message from that person came in on, believed for five minutes;
+unknown, old or closed means a flood. It is learned only from a frame this phone
+opened and checked against the key it holds for that contact, and dated by the
+signed time — never from an envelope, whose origin anybody can write and which
+does not say how long the frame was carried. Also purely local.
+
+**Do not route anything else this way, and never on a relaying phone.** Build
+1230 did both, going by size, and lost long texts, photos and voice notes behind
+a "delivered" tick. Only a file's lost chunks are asked for again, and a relay
+cannot see what it carries. The cipher tag does not say either: 0x04 is a photo,
+a voice note or a file, and a chunk for a contact with no prekey is 0x01.
 
 ## Media chunking
 

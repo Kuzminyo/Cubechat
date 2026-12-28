@@ -578,22 +578,34 @@ store-and-forward plus the internet fallback remain as backstops.
 
 **What people write has no practical hop limit.** Text, replies, receipts,
 reactions, edits, deletes, pins and polls leave with a ttl of 255, all the byte
-holds. They do not wander: every phone passes a message on once and drops any
+holds. So do the commands that belong to them: clearing a chat, crediting a
+forward, muting or appointing somebody in a room, its posting rule, closing it.
+They do not wander: every phone passes a message on once and drops any
 further copy for an hour, so it dies once it has been everywhere, and the ttl is
 only the backstop. A relay honours the large budget for small frames (≤2048
 bytes) and for at most 40 of them in ten seconds; beyond that it falls back to
 the 7/5 above, so a stadium does not make every phone carry the whole stadium's
-conversation. Builds from before this cut the budget to 7 or 5 when they relay.
+conversation. Read receipts in a room keep the 7/5 from the start: every reader
+sends one for every post, and they would use that allowance up. Builds from
+before this cut the budget to 7 or 5 when they relay.
 
-**Photos and files take one road instead of all of them.** The first copy of a
+**On the internet a room post carries 7 at most.** There every member passes it
+on to their own contacts, a phone forgets it after an hour, and a relay keeps it
+for days, so whoever comes online late starts it round again. The ttl is what
+ends that, not a backstop. The copy a phone keeps for a neighbour who walks into
+range later carries 7 at most for the same reason.
+
+**A file takes one road out of the phone that sends it.** The first copy of a
 frame to arrive came by the quickest way, so the link it came in on leads back to
-its sender (`mesh_routes.dart`). A chunk addressed to that person goes out on
+its sender (`mesh_routes.dart`). The chunks of a file for that person go out on
 that link alone; with no road learned in the last five minutes, or a closed one,
-it floods. Nothing is announced and no byte changes. The routing id is not
-authenticated for a phone in the middle, so somebody in range can claim another
-person's and draw their file chunks to themselves: they get ciphertext, and the
-transfer stalls until it is asked for again. Texts are never routed this way,
-because no acknowledgement comes back across the mesh to notice one lost.
+they flood. The phones in between flood every private frame, because they cannot
+tell a file from anything else. Nothing is announced and no byte changes. A road
+is learned only from a message this phone could open, signed by the key it holds
+for that contact, and is as old as the time in that signature, so neither a
+borrowed routing id nor mail somebody carried for an hour can teach one. Only
+files go this way: their lost chunks are asked for again, while a text, a photo
+or a voice note lost on a closed road would stay behind a "delivered" tick.
 
 **Media chunks are sized for the fragmenter, not for one write.** Matching a
 chunk to the link's MTU is the obvious thing and it was badly wrong: every chunk
@@ -794,7 +806,8 @@ runs `--exclude-tags golden`. Highlights:
 - `mesh_ttl_test` — the density-scaled hop budget: monotonic in link count,
   never inflating a short ttl, and the decrement-then-cap a relay applies
 - `relay_policy_test`, `mesh_routes_test` — unlimited text and what bounds it,
-  and photo chunks taking the learned road
+  what a room post may spend on the internet, and which chunks take a learned
+  road and what may teach one
 - `dedup_cache_test`, `store_forward_cache_test`, `hive_cipher_test` — mesh +
   storage (incl. the storage-key single-flight race)
 - widget tests for the chat/nav UI

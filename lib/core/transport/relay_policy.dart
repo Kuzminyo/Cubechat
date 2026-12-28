@@ -19,7 +19,8 @@
 /// Only relaying is shaped. What this phone sends itself, and anything
 /// addressed to one person, still goes on every link at once: a private
 /// message has one destination and must not be thinned on its way there. The
-/// exception is a photo or a file whose road is known — see `mesh_routes.dart`.
+/// one exception is on the sending side, a file whose receiver's road is known
+/// — see `mesh_routes.dart`.
 /// Nothing here changes a byte on the wire, so every build interoperates.
 library;
 
@@ -29,9 +30,14 @@ import 'dart:typed_data';
 
 import 'envelope.dart';
 
-/// The largest envelope body that counts as "something a person wrote". A
-/// text is a few hundred bytes; a photo or file chunk is about 4 KiB. The same
-/// line the store-and-forward cache draws (`StoreForwardCache.maxFrameBytes`).
+/// The largest envelope body that may keep an unlimited budget. A text is a few
+/// hundred bytes; a photo or file chunk is about 4 KiB. The same line the
+/// store-and-forward cache draws (`StoreForwardCache.maxFrameBytes`).
+///
+/// A guess at what a frame is, not knowledge: a text past about a thousand
+/// Cyrillic letters is over it too. Being wrong here costs such a text the far
+/// hops and nothing more, so do not hang anything on this line that could lose
+/// one.
 const int relaySmallBodyMax = 2048;
 
 /// The hop budget a relayed frame leaves with. [ttl] is already decremented.

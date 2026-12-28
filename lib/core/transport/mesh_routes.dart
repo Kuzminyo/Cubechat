@@ -1,22 +1,27 @@
 /// Which neighbour leads to whom, learned by listening.
 ///
 /// The first copy of a frame to arrive came by the quickest road, so the link
-/// it arrived on is the way back to whoever sent it. A photo or a file for
-/// that person then goes out on that one link instead of on every link of
-/// every phone in between. Nothing is announced and no byte on the wire
-/// changes; a build without this simply keeps flooding.
+/// it arrived on is the way back to whoever wrote it. The phone that sends a
+/// file to that person puts the chunks on that one link instead of on every
+/// link it holds. Nothing is announced and no byte on the wire changes; a build
+/// without this simply keeps flooding.
 ///
-/// **Only for large frames, never for a text.** A text counts as delivered the
-/// moment a neighbour took it, and no acknowledgement comes back across the
-/// mesh, so a road that has since closed would lose it behind a tick that says
-/// "delivered". A lost chunk is noticed: the receiver asks again
-/// (`_checkStalledMedia`), and that request is a flooded frame of its own,
-/// which teaches every phone on the way the new road.
+/// **Only for the chunks of a file, and only from the phone that sends it.** A
+/// lost file chunk is noticed: the receiver asks again (`_checkStalledMedia`),
+/// and that request is a flooded, signed frame that brings the new road with
+/// it. Nothing else is asked for again. A text, a photo or a voice note counts
+/// as delivered the moment a neighbour took it, and no acknowledgement comes
+/// back across the mesh, so a road that has since closed would lose it behind a
+/// tick that says "delivered". The phones in between flood every private frame,
+/// because they cannot tell a file from a photo. Build 1230 went by size and
+/// had them all take the road (reverted 2026-12-28).
 ///
-/// **An origin is not proof.** The routing id is not authenticated for a phone
-/// in the middle, so somebody in range can claim another person's and draw
-/// their files to themselves. They get ciphertext, and the transfer stalls;
-/// the next real frame from that person puts the road right.
+/// **A road is learned from proof, not from an envelope.** The routing id is a
+/// plain field anybody in range can write, and an envelope does not say when it
+/// was written: a phone that carried a message for forty minutes hands it over
+/// as if it were new. So a road comes only from a frame this phone opened,
+/// signed by the key already on file for its sender, and it is dated by the
+/// time inside that signature.
 library;
 
 import 'dart:collection';
@@ -31,7 +36,8 @@ class MeshRoutes {
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
-  /// Origins are free to mint, so the table is bounded; oldest goes first.
+  /// One entry per contact and hour, since routing ids rotate; oldest goes
+  /// first.
   final int capacity;
 
   /// People walk. Past this the road is not believed and the frame floods.
@@ -44,13 +50,22 @@ class MeshRoutes {
 
   int get size => _roads.length;
 
-  /// A new frame from [origin] just arrived on [link].
-  void learn(Uint8List origin, String link) {
+  /// A frame that [origin] provably wrote at [sentAt] just arrived on [link].
+  ///
+  /// Mail that was carried around teaches nothing once it is older than
+  /// [maxAge], and never replaces what a newer frame has said.
+  void learn(Uint8List origin, String link, {required DateTime sentAt}) {
     if (origin.every((b) => b == 0)) return;
+    final now = _now();
+    // The sender's clock may run ahead of ours; the road cannot.
+    final at = sentAt.isAfter(now) ? now : sentAt;
+    if (now.difference(at) > maxAge) return;
     final key = TransportEnvelope.hashHex(origin);
+    final known = _roads[key];
+    if (known != null && known.at.isAfter(at)) return;
     _roads
       ..remove(key)
-      ..[key] = (link: link, at: _now());
+      ..[key] = (link: link, at: at);
     while (_roads.length > capacity) {
       _roads.remove(_roads.keys.first);
     }

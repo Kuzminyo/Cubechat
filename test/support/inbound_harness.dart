@@ -208,17 +208,21 @@ class InboundHarness {
   }
 
   /// A room frame from [peer] in [channel]. Returns its msgId.
+  ///
+  /// [ttl] is 0 by default: nothing to forward, so the test sees only what
+  /// this phone does with the frame for itself.
   Future<Uint8List> room(
     Channel channel,
     InnerPayloadType type,
     Uint8List body, {
     TestPhone? from,
+    int ttl = 0,
   }) async {
     final sender = from ?? peer;
     final epoch = PeerId.epochAt(DateTime.now());
     final origin = await PeerId.derive(sender.pub, epoch);
     final dest = Uint8List(TransportEnvelope.hashLen);
-    final msgId = TransportEnvelope.newMsgId(initialTtl: 7);
+    final msgId = TransportEnvelope.newMsgId(initialTtl: ttl == 0 ? 7 : ttl);
     final signed = await SignedPayload.wrap(
       inner: packInnerPayload(type, body),
       context: SignedPayload.contextBytes(
@@ -234,9 +238,7 @@ class InboundHarness {
       originPubkeyHash: origin,
       destPubkeyHash: dest,
       msgId: msgId,
-      // 0: nothing to forward, so the test sees only what this phone does
-      // with the frame for itself.
-      ttl: 0,
+      ttl: ttl,
       body: Uint8List.fromList([0x03, ...channel.tag, ...blob]),
     );
     await service.debugReceiveFrame(
