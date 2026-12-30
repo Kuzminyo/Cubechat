@@ -51,6 +51,7 @@ class _CountingNostr extends NostrTransport {
   Future<PublishReceipt> sendFrame({
     required String recipientNpubHex,
     required Uint8List frameBytes,
+    Uint8List? sealTo,
     bool wakesPeer = false,
     bool wakesCall = false,
     RelayLane lane = RelayLane.conversation,
@@ -59,6 +60,7 @@ class _CountingNostr extends NostrTransport {
     return super.sendFrame(
       recipientNpubHex: recipientNpubHex,
       frameBytes: frameBytes,
+      sealTo: sealTo,
       wakesPeer: wakesPeer,
       wakesCall: wakesCall,
       lane: lane,

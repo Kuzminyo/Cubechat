@@ -1282,7 +1282,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      '메시지는 계속 종단간 암호화됩니다. 릴레이는 Bluetooth가 나르는 것과 같은 봉인된 프레임만 전달합니다. 다만 어느 두 키가 언제 대화하는지는 알 수 있습니다. 기본값은 꺼짐입니다.';
+      '메시지는 계속 종단간 암호화됩니다. 릴레이는 Bluetooth가 나르는 것과 같은 봉인된 프레임만 전달합니다. 다만 메시지가 어느 키로 언제 가는지는 알 수 있으며, 상대방의 앱이 이전 버전이면 누가 보냈는지도 알 수 있습니다. 기본값은 켜짐입니다.';
 
   @override
   String get relaysMyAddress => '내 릴레이 주소';

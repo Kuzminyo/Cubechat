@@ -1319,7 +1319,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'Los mensajes siguen cifrados de extremo a extremo: un relé solo transporta la misma trama sellada que transportaría Bluetooth. Pero sí sabe qué dos claves se comunican y cuándo. Desactivado por defecto.';
+      'Los mensajes siguen cifrados de extremo a extremo: un relé solo transporta la misma trama sellada que transportaría Bluetooth. Pero sí sabe para qué clave es un mensaje y cuándo; si la app de tu contacto es más antigua, también quién lo envió. Activado por defecto.';
 
   @override
   String get relaysMyAddress => 'Tu dirección en los relés';

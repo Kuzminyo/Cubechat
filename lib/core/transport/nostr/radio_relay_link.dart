@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -264,11 +263,8 @@ class RadioRelayLink {
 
   // ---------------------------------------------------------------- internals
 
-  static Future<NostrEventSigner> _throwawaySigner() {
-    final rand = Random.secure();
-    final seed = Uint8List.fromList(List.generate(32, (_) => rand.nextInt(256)));
-    return Secp256k1NostrSigner.deriveFromSeed(seed);
-  }
+  static Future<NostrEventSigner> _throwawaySigner() =>
+      Secp256k1NostrSigner.oneTime();
 
   Future<void> _dial() async {
     if (_disposed || _tags.isEmpty || _channel != null) return;

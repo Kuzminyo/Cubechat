@@ -31,9 +31,11 @@ columns wide: `npub → token`.
 
 ## What it does learn, and it is not nothing
 
-That a given npub received something, and when. Nostr events carry the sender's
-pubkey, so it also learns who wrote to whom. The relay already sees all of that
-— this is a *second* observer of the same metadata, and that is the real cost of
+That a given npub received something, and when. Not who sent it, to look at the
+event: since 2026-12-30 the app signs each one with a key made for it. The
+content still names the sender when the recipient's app is older than that, and
+events from older apps carry the sender's pubkey outright; this server reads
+neither. The relay already sees all of that — this is a *second* observer of the same metadata, and that is the real cost of
 having notifications at all. It was the reason this shipped opt-in on the phone.
 Since September 2026 it is on by default, for the same reason the relay fallback
 is: a messenger whose notifications only work while it is already open was

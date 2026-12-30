@@ -676,7 +676,7 @@
   "relaysTitle": "Internet fallback",
   "relaysCardTitle": "Reach peers over the internet",
   "relaysCardSubtitle": "When Bluetooth can't deliver, send via Nostr relays",
-  "relaysExplainer": "Messages stay end-to-end encrypted — a relay only carries the same sealed frame Bluetooth would. It does learn which two keys are talking, and when. Off by default.",
+  "relaysExplainer": "Messages stay end-to-end encrypted — a relay only carries the same sealed frame Bluetooth would. It does learn which key a message is for, and when; if your contact's app is older, also who sent it. On by default.",
   "relaysMyAddress": "Your relay address",
   "relaysCopied": "Copied",
   "circleLensTitle": "Front camera for circles",

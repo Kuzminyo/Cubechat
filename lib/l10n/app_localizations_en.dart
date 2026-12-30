@@ -1313,7 +1313,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'Messages stay end-to-end encrypted — a relay only carries the same sealed frame Bluetooth would. It does learn which two keys are talking, and when. Off by default.';
+      'Messages stay end-to-end encrypted — a relay only carries the same sealed frame Bluetooth would. It does learn which key a message is for, and when; if your contact\'s app is older, also who sent it. On by default.';
 
   @override
   String get relaysMyAddress => 'Your relay address';

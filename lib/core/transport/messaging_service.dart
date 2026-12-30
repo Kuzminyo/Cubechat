@@ -90,6 +90,7 @@ import 'stranger_gate.dart';
 import 'ports/privacy_prefs.dart';
 import 'ports/transport_settings.dart';
 import 'nostr/relay_settings.dart';
+import 'nostr/relay_wrap.dart';
 import '../models/stranger_reach.dart';
 import 'inner_payload.dart';
 import 'channel_poll.dart';
@@ -702,6 +703,30 @@ class MessagingService {
     );
   }
 
+  /// Whether every device of this account opens a frame sealed for the relays,
+  /// kept up to date by the devices feature. Null until it has read its list.
+  ///
+  /// Our contacts are told with each "it arrived", and our own devices are sent
+  /// to accordingly: they share one address on the relays, so the oldest of
+  /// them decides.
+  bool? ownDevicesOpenSealed;
+
+  /// The key to seal a relay frame for [canonicalId] with, or null when one of
+  /// their devices might not open it — see `nostr/relay_wrap.dart`.
+  Uint8List? _relaySealKey(String canonicalId) =>
+      _confirmations.opensSealed(canonicalId)
+          ? _hexDecodeBytes(canonicalId)
+          : null;
+
+  Future<Uint8List> _openFromRelay(Uint8List sealed) async {
+    final identity = await _ref.read(identityProvider.future);
+    return RelayWrap.open(
+      sealed,
+      privateKey: Uint8List.fromList(identity.privateKey),
+      publicKey: Uint8List.fromList(identity.publicKey),
+    );
+  }
+
   /// Lazily derive (and cache) our Nostr signer from the Ed25519 identity seed.
   Future<Secp256k1NostrSigner> _myNostrSigner() async {
     if (_nostrSignerCache != null) return _nostrSignerCache!;
@@ -1163,7 +1188,11 @@ class MessagingService {
         seenIds: seen,
         onSeenIds: (ids) => unawaited(_relayWatermark.saveSeenIds(ids)),
       );
-      final transport = NostrTransport(signer: signer, relay: client);
+      final transport = NostrTransport(
+        signer: signer,
+        relay: client,
+        openSealed: _openFromRelay,
+      );
       _relayClient = client;
       _nostr = transport;
       if (!_heldManifestsRestored) {
@@ -1419,6 +1448,7 @@ class MessagingService {
       final receipt = await transport.sendFrame(
         recipientNpubHex: npubHex,
         frameBytes: frameBytes,
+        sealTo: _relaySealKey(canonicalId),
         wakesPeer: wakesPeer,
         wakesCall: wakesCall,
         lane: lane,
@@ -1589,6 +1619,7 @@ class MessagingService {
       await transport.sendFrame(
         recipientNpubHex: npubHex,
         frameBytes: frame.encode(),
+        sealTo: _relaySealKey(_hexOf(peerPub)),
       );
       DebugLog.instance
           .log('NOSTR', 'introduced ourselves to ${npubHex.substring(0, 12)}…');
@@ -4344,9 +4375,14 @@ class MessagingService {
     if (transport == null || _disposed) return ControlDelivery.notSent;
     if (!await _ensureRelayAwakeForSend()) return ControlDelivery.notSent;
     try {
+      final identity = await _ref.read(identityProvider.future);
       final receipt = await transport.sendFrame(
         recipientNpubHex: transport.npubHex,
         frameBytes: frameBytes,
+        // This one is a contact's own frame, and names the contact.
+        sealTo: ownDevicesOpenSealed == true
+            ? Uint8List.fromList(identity.publicKey)
+            : null,
       );
       return combineControlDelivery(
         meshLinks: 0,
@@ -4377,6 +4413,9 @@ class MessagingService {
       final receipt = await transport.sendFrame(
         recipientNpubHex: transport.npubHex,
         frameBytes: frame,
+        sealTo: ownDevicesOpenSealed == true
+            ? Uint8List.fromList(identity.publicKey)
+            : null,
         lane: lane,
       );
       return combineControlDelivery(
@@ -11163,6 +11202,8 @@ class MessagingService {
   /// delivered message looks like too.
   Future<void> _retryUnconfirmed() async {
     if (_disposed || _tryingAgain) return;
+    if (_confirmations.takeDoubted()) await _offerUnconfirmedToRelay();
+    if (_disposed || _tryingAgain) return;
     final linked = _hasAnyLink;
     if (_confirmations.owesAnything &&
         (linked || _relayClient?.isConnected == true)) {
@@ -11247,6 +11288,7 @@ class MessagingService {
             innerBody: ReadReceipt(
               status: ReceiptStatus.delivered,
               msgIds: [for (final id in batch) _hexDecodeBytes(id)],
+              opensSealed: ownDevicesOpenSealed,
             ).encode(),
           );
         } catch (e) {
@@ -11283,6 +11325,10 @@ class MessagingService {
   @visibleForTesting
   Future<void> debugHandOverUnconfirmed(ChatSession session) =>
       _handOverUnconfirmed(session);
+
+  @visibleForTesting
+  Future<Uint8List> debugOpenFromRelay(Uint8List sealed) =>
+      _openFromRelay(sealed);
 
   /// Test seams for the queue. What a waiting frame looks like to a test:
   /// whether it is held for the relays, and when it was signed.
@@ -14261,6 +14307,7 @@ class MessagingService {
   /// Stale rows (older than the cache TTL) are dropped during import.
   static const String _waitingKey = 'unconfirmed';
   static const String _confirmingKey = 'confirming';
+  static const String _sealedKey = 'opensSealed';
 
   Future<void> _loadRelayBuffer() async {
     try {
@@ -14284,6 +14331,7 @@ class MessagingService {
             .whereType<Map<dynamic, dynamic>>(),
         confirming:
             (box.get(_confirmingKey) ?? const <dynamic>[]).whereType<String>(),
+        sealed: (box.get(_sealedKey) ?? const <dynamic>[]).whereType<String>(),
       );
     } catch (e) {
       DebugLog.instance.log('MESH', 'relay buffer load failed: $e');
@@ -14307,6 +14355,7 @@ class MessagingService {
       await box.put('entries', _store.exportEntries());
       await box.put(_waitingKey, _confirmations.exportWaiting());
       await box.put(_confirmingKey, _confirmations.exportConfirming());
+      await box.put(_sealedKey, _confirmations.exportSealed());
     } catch (e) {
       DebugLog.instance.log('MESH', 'relay buffer persist failed: $e');
     }
@@ -14659,7 +14708,8 @@ class MessagingService {
     _relayPersistTimer?.cancel();
     _relayPersistTimer = null;
     try {
-      _relayBox?.deleteAll(['entries', _waitingKey, _confirmingKey]);
+      _relayBox
+          ?.deleteAll(['entries', _waitingKey, _confirmingKey, _sealedKey]);
     } catch (_) {}
   }
 

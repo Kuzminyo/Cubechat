@@ -486,7 +486,7 @@
   "relaysTitle": "Riserva via internet",
   "relaysCardTitle": "Raggiungi utenti via internet",
   "relaysCardSubtitle": "Quando il Bluetooth non riesce a consegnare, invia tramite relay Nostr",
-  "relaysExplainer": "I messaggi restano crittografati end-to-end: un relay trasporta solo lo stesso pacchetto sigillato che trasporterebbe il Bluetooth. Però sa quali due chiavi stanno comunicando, e quando. Disattivato per impostazione predefinita.",
+  "relaysExplainer": "I messaggi restano crittografati end-to-end: un relay trasporta solo lo stesso pacchetto sigillato che trasporterebbe il Bluetooth. Però sa a quale chiave è destinato un messaggio, e quando; se l'app del tuo contatto è meno recente, anche chi lo ha inviato. Attivo per impostazione predefinita.",
   "relaysMyAddress": "Il tuo indirizzo relay",
   "relaysCopied": "Copiato",
   "circleLensTitle": "Fotocamera frontale per videomessaggi",

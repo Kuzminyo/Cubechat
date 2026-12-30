@@ -486,7 +486,7 @@
   "relaysTitle": "İnternet yedeği",
   "relaysCardTitle": "Kişilere internet üzerinden ulaş",
   "relaysCardSubtitle": "Bluetooth iletemediğinde Nostr röleleri üzerinden gönder",
-  "relaysExplainer": "Mesajlar uçtan uca şifreli kalır — röle yalnızca Bluetooth'un taşıyacağı mühürlü çerçevenin aynısını taşır. Ancak hangi iki anahtarın ne zaman konuştuğunu öğrenir. Varsayılan olarak kapalıdır.",
+  "relaysExplainer": "Mesajlar uçtan uca şifreli kalır — röle yalnızca Bluetooth'un taşıyacağı mühürlü çerçevenin aynısını taşır. Ancak bir mesajın hangi anahtara ne zaman gittiğini öğrenir; kişinizin uygulaması daha eskiyse kimin gönderdiğini de. Varsayılan olarak açıktır.",
   "relaysMyAddress": "Röle adresiniz",
   "relaysCopied": "Kopyalandı",
   "circleLensTitle": "Yuvarlak videolarda ön kamera",

@@ -207,6 +207,28 @@ class InboundHarness {
     return msgId;
   }
 
+  /// What [peer]'s phone reads out of a control frame we sent it — the
+  /// [framePayload] of a transport frame. Null for one not under SealedBox.
+  Future<({InnerPayloadType type, Uint8List body})?> openedByPeer(
+    Uint8List framePayload,
+  ) async {
+    final env = TransportEnvelope.decode(framePayload);
+    if (env.body.first != 0x01) return null;
+    final signed = await SignedPayload.verify(
+      wire: await SealedBox.open(
+        Uint8List.sublistView(env.body, 1),
+        recipientKeyPair: await peer.keyPair.extract(),
+        recipientPubkey: peer.pub,
+      ),
+      context: SignedPayload.contextBytes(
+        originPubkeyHash: env.originPubkeyHash,
+        destPubkeyHash: env.destPubkeyHash,
+        msgId: env.msgId,
+      ),
+    );
+    return unpackInnerPayload(signed.inner);
+  }
+
   /// A room frame from [peer] in [channel]. Returns its msgId.
   ///
   /// [ttl] is 0 by default: nothing to forward, so the test sees only what

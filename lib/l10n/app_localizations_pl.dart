@@ -1337,7 +1337,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'Wiadomości pozostają szyfrowane end-to-end — przekaźnik przenosi tylko tę samą zapieczętowaną ramkę, co Bluetooth. Wie jednak, które dwa klucze rozmawiają i kiedy. Domyślnie wyłączone.';
+      'Wiadomości pozostają szyfrowane end-to-end — przekaźnik przenosi tylko tę samą zapieczętowaną ramkę, co Bluetooth. Wie jednak, do którego klucza trafia wiadomość i kiedy; jeśli aplikacja kontaktu jest starsza, także kto ją wysłał. Domyślnie włączone.';
 
   @override
   String get relaysMyAddress => 'Twój adres na przekaźnikach';

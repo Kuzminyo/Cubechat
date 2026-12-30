@@ -17,14 +17,30 @@ import 'dart:typed_data';
 ///
 /// Content format: `"cc1:" + base64(frameBytes)`.
 ///
-/// The `cc1` prefix is the cubechat-frame-over-nostr scheme, version 1. In the
-/// real NIP-17 integration the base64 blob is what gets gift-wrapped; this
-/// codec is the innermost layer and stays stable across that change.
+/// or `"cc2:" + base64(SealedBox(frameBytes, recipient's X25519 key))`.
+///
+/// `cc1` is the frame as it is, and whoever reads it reads the sender's
+/// identity key and routing id. `cc2` (2026-12-30) is the same frame sealed to
+/// its recipient, so a relay reads neither — see `relay_wrap.dart`. A build
+/// before that date skips `cc2` as foreign traffic, silently, so it goes only
+/// to a contact who has said their devices open it. Every build goes on
+/// reading `cc1`.
 class NostrFrameCodec {
   NostrFrameCodec._();
 
-  /// Scheme + version prefix on every cubechat event content.
+  /// Scheme + version prefix of a frame sent as it is.
   static const String scheme = 'cc1:';
+
+  /// Scheme + version prefix of a frame sealed to its recipient.
+  static const String sealedScheme = 'cc2:';
+
+  /// Wrap a [SealedBox] holding a frame into event content.
+  static String encodeSealed(Uint8List sealed) =>
+      '$sealedScheme${base64.encode(sealed)}';
+
+  /// The sealed box in [content], or null when it is not one.
+  static Uint8List? decodeSealed(String content) =>
+      _decode(content, sealedScheme);
 
   /// Wrap raw [frameBytes] into event content.
   static String encodeContent(Uint8List frameBytes) {
@@ -35,9 +51,11 @@ class NostrFrameCodec {
   /// content is not a cubechat frame (wrong/missing scheme) or the base64 is
   /// malformed — callers treat null as "not for us, skip it" rather than an
   /// error, since a shared relay carries all kinds of traffic.
-  static Uint8List? decodeContent(String content) {
-    if (!content.startsWith(scheme)) return null;
-    final b64 = content.substring(scheme.length);
+  static Uint8List? decodeContent(String content) => _decode(content, scheme);
+
+  static Uint8List? _decode(String content, String prefix) {
+    if (!content.startsWith(prefix)) return null;
+    final b64 = content.substring(prefix.length);
     try {
       return base64.decode(b64);
     } on FormatException {

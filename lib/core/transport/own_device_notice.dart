@@ -27,6 +27,8 @@ import 'dart:typed_data';
 enum OwnDeviceKind {
   /// "Here I am", with a name and a platform. Flag bit 0 asks the others to
   /// answer with their own hello, so a new device learns the list at once.
+  /// Bit 1 (2026-12-30) says this device opens a frame sealed for the relays;
+  /// earlier builds never set it and do not look.
   hello(0x01),
 
   /// "Sign the device [OwnDeviceNotice.targetId] out."
@@ -103,6 +105,7 @@ class OwnDeviceNotice {
     this.name,
     this.platform = DevicePlatform.unknown,
     this.answerRequested = false,
+    this.opensSealed = false,
     this.targetId,
     this.seq = 0,
     this.total = 0,
@@ -183,6 +186,7 @@ class OwnDeviceNotice {
     required String name,
     required DevicePlatform platform,
     bool answerRequested = false,
+    bool opensSealed = true,
   }) =>
       OwnDeviceNotice._(
         kind: OwnDeviceKind.hello,
@@ -191,6 +195,7 @@ class OwnDeviceNotice {
         name: name,
         platform: platform,
         answerRequested: answerRequested,
+        opensSealed: opensSealed,
       );
 
   factory OwnDeviceNotice.signOut({
@@ -286,6 +291,9 @@ class OwnDeviceNotice {
   final String? name;
   final DevicePlatform platform;
   final bool answerRequested;
+
+  /// Hello only: the sending device reads `cc2` — see `nostr/relay_wrap.dart`.
+  final bool opensSealed;
   final Uint8List? targetId;
 
   /// Profile only: which part this is, of how many.
@@ -323,7 +331,7 @@ class OwnDeviceNotice {
       case OwnDeviceKind.hello:
         final nameBytes = _cut(name ?? '', maxNameBytes);
         body
-          ..addByte(answerRequested ? 0x01 : 0x00)
+          ..addByte((answerRequested ? 0x01 : 0) | (opensSealed ? 0x02 : 0))
           ..addByte(platform.tag)
           ..addByte(nameBytes.length)
           ..add(nameBytes);
@@ -440,6 +448,7 @@ class OwnDeviceNotice {
           deviceId: deviceId,
           sentAtMs: sentAtMs,
           answerRequested: body[0] & 0x01 != 0,
+          opensSealed: body[0] & 0x02 != 0,
           platform: DevicePlatform.fromByte(body[1]),
           name: utf8.decode(body.sublist(3, 3 + nameLen), allowMalformed: true),
         );

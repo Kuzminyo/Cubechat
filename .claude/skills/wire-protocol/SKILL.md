@@ -40,6 +40,26 @@ one before assigning a byte.
 | per-payload version byte | e.g. `MediaManifest.versionV1 .. versionV8ViewOnceCaptionFs` | one per field combination; `viewOnceVersionOffset` adds 0x04; `NearbyAnswer` has its own: version 1 is the plain 19-byte accept/decline, `nearbyAnswerVersionWifi` (0x02) appends a `NearbyWifiEndpoint` (address, port, per-transfer key) and is only ever sent in reply to an offer that set `nearbyFlagWifi` — a part-1 build never sets that flag, so it never sees version 2. Since 1110 a version-1 *acceptance* of a Wi-Fi offer carries `NearbyDeclineReason.noLocalNetwork` (0x05) in the reason byte when the receiver is on no network; reason 0 there means an app too old for Wi-Fi. Every build reads that byte only on a decline |
 | Nostr event kinds | `kCubechatFrameKind`, `radio_relay_link.dart`, `features/area/domain/area_event.dart`, the HTTP servers | 1059 frame (gift-wrapped, the pool); 23517 radio and legacy 21059 (ephemeral, our relay); **1060 area message, 1062 area note, 21060 area presence** (2026-11-02, public, only on `relay.cubechat.tech/area`, never in the pool — `verifyInboundEvent` still passes 1059 alone; an old build never subscribes to `/area`, so it never sees them); 5 deletion of one's own area note (NIP-09); 24242 signed HTTP request (`/register`, `/turn`, `/report`, Cube ID); 24243 Cube ID. Check the NIP list before taking a number, and add it to the relay's write policy before a build sends it |
 
+### A frame on a relay does not name its sender
+
+Since 2026-12-30 (`nostr/relay_wrap.dart`) every kind-1059 event is signed by a
+key made for that event, and its content is one of two schemes: `cc1:` + base64
+of the frame, or `cc2:` + base64 of the frame in a SealedBox to the recipient's
+X25519 key. The second is needed because a frame names its sender by itself: a
+cipher-0x02 body carries their identity key, and every envelope their routing id.
+
+**Never send `cc2` unasked.** A build before that date skips it as foreign
+traffic, and the message is lost without a word. Who opens it is learned from a
+flags byte behind the ids of a `delivered` receipt (0x01 = yes, 0 = no, absent =
+nothing said; only ever behind status 0x01; an old build ignores the tail). The
+devices of an account share one npub, so a phone says yes only when all of them
+do, which they tell each other in bit 1 of the own-device hello's flags.
+Announcements, first messages and older builds therefore still go as `cc1`. So
+does a contact who writes while a sealed text of ours has lain unanswered for two
+minutes: an account moved to an older build cannot say that it stopped reading
+`cc2` (`DeliveryConfirmations.takeDoubted`).
+Nothing may take an event's `pubkey` for the sender any more.
+
 `proBadge` 0x21 is **reserved, not free**: nothing in this build sends or reads
 it, and it is held so the branch that sells a subscription cannot collide with
 it. An unused-looking enum value is not an unused byte.

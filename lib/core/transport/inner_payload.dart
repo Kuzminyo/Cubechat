@@ -1575,16 +1575,34 @@ class VoiceLevels {
 ///   [status : 1 byte]            ← ReceiptStatus tag
 ///   [count  : 1 byte]            ← number of acknowledged ids (1..255)
 ///   [ids    : count * 16 bytes]  ← transport msgIds being acknowledged
+///   [flags  : 1 byte]            ← only behind status 0x01, and only when known
 /// ```
+///
+/// The flags byte came on 2026-12-30. Every decoder before it reads `count` ids
+/// and stops, so to an older build it is not there.
 class ReadReceipt {
-  ReadReceipt({required this.status, required this.msgIds})
-      : assert(msgIds.length >= 1 && msgIds.length <= 255,
+  ReadReceipt({
+    required this.status,
+    required this.msgIds,
+    this.opensSealed,
+  })  : assert(msgIds.length >= 1 && msgIds.length <= 255,
             'receipt must carry 1..255 ids'),
         assert(msgIds.every((id) => id.length == idLen),
             'every msgId must be $idLen B');
 
   final ReceiptStatus status;
   final List<Uint8List> msgIds;
+
+  /// Every device of whoever answers opens a frame sealed for the relays
+  /// (`cc2`), so the next one may be. Said with "it arrived" because that
+  /// answer goes to every contact who writes, whatever the read-receipt and
+  /// presence switches say, and is signed.
+  ///
+  /// False when one of them does not. Null says nothing either way: a phone
+  /// woken in the background answers before it has read its list of devices.
+  final bool? opensSealed;
+
+  static const int _flagOpensSealed = 0x01;
 
   static const int idLen = 16;
 
@@ -1593,13 +1611,16 @@ class ReadReceipt {
   static const int maxIdsPerFrame = 12;
 
   Uint8List encode() {
-    final out = Uint8List(2 + msgIds.length * idLen);
+    final sealed = status == ReceiptStatus.delivered ? opensSealed : null;
+    final flagged = sealed != null;
+    final out = Uint8List(2 + msgIds.length * idLen + (flagged ? 1 : 0));
     out[0] = status.tag;
     out[1] = msgIds.length;
     var c = 2;
     for (final id in msgIds) {
       out.setRange(c, c += idLen, id);
     }
+    if (flagged) out[c] = sealed ? _flagOpensSealed : 0;
     return out;
   }
 
@@ -1621,7 +1642,13 @@ class ReadReceipt {
     for (var i = 0; i < count; i++) {
       ids.add(Uint8List.fromList(bytes.sublist(c, c += idLen)));
     }
-    return ReadReceipt(status: status, msgIds: ids);
+    return ReadReceipt(
+      status: status,
+      msgIds: ids,
+      opensSealed: status == ReceiptStatus.delivered && bytes.length > c
+          ? bytes[c] & _flagOpensSealed != 0
+          : null,
+    );
   }
 }
 

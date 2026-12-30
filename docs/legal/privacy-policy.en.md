@@ -101,8 +101,18 @@ are separate, and switching them off does not switch this off. A stranger whose
 first message you have not accepted gets no such note. We never receive it.
 
 **A relay does learn metadata, and this is the most important disclosure in
-this policy:** it can see which two Nostr public keys exchanged a frame, when,
-and how large it was. The Bluetooth mesh does not leak this.
+this policy:** it can see the Nostr public key a frame is addressed to, when it
+was sent, how large it was, whether it should wake the recipient's phone or is a
+call, and the IP address it came from. The Bluetooth mesh does not leak this.
+
+**It is not told who sent the frame, with two exceptions.** Since the version of
+30 December 2026 each frame is signed with a one-time key and sealed as a whole
+to the recipient. First, a contact whose app (on any of their devices) is older
+than that, or has not yet confirmed a message from you, gets it the old way, and
+then the frame names your key as well. Second, whoever runs a relay can work out
+the sender if they set out to, because your phone collects its own messages, and
+on our relay proves its key, over the same connection. We run nothing that does
+this matching.
 
 This feature was off by default until September 2026 for exactly that reason.
 It is now **on by default**, because with it off a message to somebody out of
@@ -118,8 +128,7 @@ by us.
 that two people whose relay lists have nothing in common still reach each
 other, and photos, voice messages and files go first to its `/media` inbox,
 which keeps them long enough for a transfer to finish. It sees exactly what a
-public relay sees — which two Nostr public keys exchanged a frame, when, and
-how large it was — and cannot read any of it. Its address is built into the
+public relay sees, as listed above, and cannot read any of it. Its address is built into the
 app; switching Internet fallback off stops everything that would go to it.
 
 The public **area chat** (section 6a) uses `relay.cubechat.tech/area`, a

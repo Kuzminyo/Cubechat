@@ -486,7 +486,7 @@
   "relaysTitle": "互联网备用通道",
   "relaysCardTitle": "通过互联网联系对方",
   "relaysCardSubtitle": "Bluetooth 无法送达时，通过 Nostr 中继发送",
-  "relaysExplainer": "消息仍保持端到端加密——中继传送的只是与 Bluetooth 相同的密封数据帧。但它能知道哪两个密钥在通信以及通信时间。默认关闭。",
+  "relaysExplainer": "消息仍保持端到端加密——中继传送的只是与 Bluetooth 相同的密封数据帧。但它能知道消息发往哪个密钥以及发送时间；如果对方的应用版本较旧，还能知道是谁发送的。默认开启。",
   "relaysMyAddress": "你的中继地址",
   "relaysCopied": "已复制",
   "circleLensTitle": "圆形视频使用前置摄像头",

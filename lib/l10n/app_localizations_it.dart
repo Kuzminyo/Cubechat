@@ -1321,7 +1321,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'I messaggi restano crittografati end-to-end: un relay trasporta solo lo stesso pacchetto sigillato che trasporterebbe il Bluetooth. Però sa quali due chiavi stanno comunicando, e quando. Disattivato per impostazione predefinita.';
+      'I messaggi restano crittografati end-to-end: un relay trasporta solo lo stesso pacchetto sigillato che trasporterebbe il Bluetooth. Però sa a quale chiave è destinato un messaggio, e quando; se l\'app del tuo contatto è meno recente, anche chi lo ha inviato. Attivo per impostazione predefinita.';
 
   @override
   String get relaysMyAddress => 'Il tuo indirizzo relay';

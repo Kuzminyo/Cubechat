@@ -1281,7 +1281,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'メッセージはエンドツーエンド暗号化されたままです。リレーが運ぶのは、Bluetooth で送るのと同じ封印されたフレームだけです。ただし、どの2つの鍵がいつやり取りしているかはリレーに知られます。初期設定はオフです。';
+      'メッセージはエンドツーエンド暗号化されたままです。リレーが運ぶのは、Bluetooth で送るのと同じ封印されたフレームだけです。ただし、メッセージがどの鍵宛てで、いつ送られたかはリレーに知られます。相手のアプリが古い場合は、送信者も知られます。初期設定はオンです。';
 
   @override
   String get relaysMyAddress => 'あなたのリレーアドレス';

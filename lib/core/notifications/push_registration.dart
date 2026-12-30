@@ -48,10 +48,11 @@ import '../util/platform_info.dart';
 ///
 /// ## What it costs, said plainly
 ///
-/// The server learns that a given npub received something, and when — and since
-/// Nostr events carry the sender's pubkey, who wrote to whom. The relay already
-/// sees all of that, so this is a second observer of the same metadata rather
-/// than a new kind of exposure. It is still a real cost. Since 986 the switch
+/// The server learns that a given npub received something, and when. Who sent
+/// it is not on the event any more, though the frame inside still names us to a
+/// contact on an older build (`nostr/relay_wrap.dart`). The relay already sees
+/// all of that, so this is a second observer of the same metadata rather than a
+/// new kind of exposure. It is still a real cost. Since 986 the switch
 /// starts on rather than off — see [PushEnabled.build] for why, and for the
 /// two things that keep it from being a decision taken on somebody's behalf:
 /// the system permission prompt still gates every notification, and turning

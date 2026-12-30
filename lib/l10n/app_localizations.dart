@@ -2379,7 +2379,7 @@ abstract class AppLocalizations {
   /// No description provided for @relaysExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Messages stay end-to-end encrypted — a relay only carries the same sealed frame Bluetooth would. It does learn which two keys are talking, and when. Off by default.'**
+  /// **'Messages stay end-to-end encrypted — a relay only carries the same sealed frame Bluetooth would. It does learn which key a message is for, and when; if your contact\'s app is older, also who sent it. On by default.'**
   String get relaysExplainer;
 
   /// No description provided for @relaysMyAddress.

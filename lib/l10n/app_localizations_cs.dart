@@ -1324,7 +1324,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'Zprávy zůstávají koncově šifrované — relé nese jen stejný zapečetěný rámec, jaký by nesl Bluetooth. Zjistí ale, které dva klíče spolu mluví a kdy. Ve výchozím stavu vypnuto.';
+      'Zprávy zůstávají koncově šifrované — relé nese jen stejný zapečetěný rámec, jaký by nesl Bluetooth. Zjistí ale, pro který klíč zpráva je a kdy; má-li váš kontakt starší aplikaci, i kdo ji poslal. Ve výchozím stavu zapnuto.';
 
   @override
   String get relaysMyAddress => 'Vaše adresa na relé';

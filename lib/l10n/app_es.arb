@@ -486,7 +486,7 @@
   "relaysTitle": "Respaldo por internet",
   "relaysCardTitle": "Llegar a contactos por internet",
   "relaysCardSubtitle": "Si Bluetooth no puede entregar, enviar por relés Nostr",
-  "relaysExplainer": "Los mensajes siguen cifrados de extremo a extremo: un relé solo transporta la misma trama sellada que transportaría Bluetooth. Pero sí sabe qué dos claves se comunican y cuándo. Desactivado por defecto.",
+  "relaysExplainer": "Los mensajes siguen cifrados de extremo a extremo: un relé solo transporta la misma trama sellada que transportaría Bluetooth. Pero sí sabe para qué clave es un mensaje y cuándo; si la app de tu contacto es más antigua, también quién lo envió. Activado por defecto.",
   "relaysMyAddress": "Tu dirección en los relés",
   "relaysCopied": "Copiado",
   "circleLensTitle": "Cámara frontal para videomensajes",

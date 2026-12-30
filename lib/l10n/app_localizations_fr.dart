@@ -1326,7 +1326,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'Les messages restent chiffrés de bout en bout — un relais ne transporte que la même trame scellée que le Bluetooth. Il apprend en revanche quelles deux clés communiquent, et quand. Désactivé par défaut.';
+      'Les messages restent chiffrés de bout en bout — un relais ne transporte que la même trame scellée que le Bluetooth. Il apprend en revanche à quelle clé un message est destiné, et quand ; si l’application de votre contact est plus ancienne, aussi qui l’a envoyé. Activé par défaut.';
 
   @override
   String get relaysMyAddress => 'Votre adresse de relais';

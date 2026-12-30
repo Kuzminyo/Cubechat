@@ -175,7 +175,7 @@ change to what leaves the phone.
 
 | Server | Run by | Used for | What it sees |
 |---|---|---|---|
-| Public Nostr relays (list editable in the app) | third parties | internet fallback for messages the mesh could not deliver or the recipient has not confirmed | ciphertext; which two Nostr keys, when, how large |
+| Public Nostr relays (list editable in the app) | third parties | internet fallback for messages the mesh could not deliver or the recipient has not confirmed | ciphertext; the recipient's Nostr key, when, how large, the sender's IP — and the sender's key too, to a contact on a build before 2026-12-30 |
 | `relay.cubechat.tech` ([`relay/`](relay/README.md), strfry) | us | the meeting point every build listens on; the media lane (`/media`); the walkie-talkie over the internet; the public area chat (`/area`) | the same as a public relay — area chat in the clear, by design; IP addresses in memory only |
 | `push.cubechat.tech` ([`push/`](push/README.md)) | us | APNs/FCM wake-ups with a fixed banner; short-lived TURN logins and the call relay; reports; the signed ban list | npub → device token, and that an npub got mail; call IPs and durations, never audio or video; report contents |
 | `id.cubechat.tech` | us | Cube ID @names, and an optional recovery e-mail (sent through Resend) | the name and the public contact card it points at |
@@ -393,9 +393,18 @@ signed, so a relay carries ciphertext it cannot read. Lives in
   framing, including `verifyInboundEvent` (the untrusted-relay gate that
   recomputes the event id and checks the Schnorr signature before anything
   reaches the app).
-- **`cc1:` frame codec** — wraps the same encrypted cubechat `Frame` used on BLE
-  inside a Nostr event, self-identifying so a shared relay's unrelated traffic
-  is cheaply skipped.
+- **`cc1:` / `cc2:` frame codec** — wraps the same encrypted cubechat `Frame` used
+  on BLE inside a Nostr event, self-identifying so a shared relay's unrelated
+  traffic is cheaply skipped. `cc1` is the frame as it is; `cc2` is the frame in
+  a SealedBox to its recipient.
+- **The sender is not on the outside** (`relay_wrap.dart`, since 2026-12-30).
+  Every event is signed by a key made for it and thrown away. That alone hides
+  nothing: a forward-secret text carries its sender's X25519 key in the clear,
+  and every envelope a routing id that is the same for an hour. So the frame
+  goes as `cc2` too, once the contact's phone has said that all of their devices
+  open it — one flag behind the "it arrived" receipt. An older build skips `cc2`
+  without a word, so until then, and to contacts on older builds, it goes as
+  `cc1` and names us.
 - **`WebSocketNostrRelayClient`** — the relay pool: publishes to every connected
   relay, merges inbound events into one stream, de-duplicates by event id across
   relays, and reconnects with exponential backoff (replaying `since` so nothing
@@ -415,10 +424,14 @@ signed, so a relay carries ciphertext it cannot read. Lives in
   each other; the media lane starts with our own `/media` inbox, whose
   retention outlives a transfer.
 
-**On by default since build 986, and the cost is unchanged.** A relay never sees
-plaintext, but it does learn which two Nostr keys exchanged a message and when —
-metadata the BLE mesh never leaks. That was the reason it shipped off, and it is
-still true.
+**On by default since build 986, and it still costs something.** A relay never
+sees plaintext, but it learns metadata the BLE mesh never leaks. Until 2026-12-30
+that was which two Nostr keys exchanged a message and when, for anybody who read
+the relay. Now it is the recipient's key, the time, the size and the address the
+socket came from — plus the sender, for a contact on an older build. Whoever
+runs a relay can still match senders to recipients if they set out to: a phone
+reads its own mail, and on our relay proves its key, over the socket it
+publishes on. Only Tor would close that, and there is none yet.
 
 What changed is the other side. Off, a message to somebody out of Bluetooth
 range does not arrive at all until one of you walks into range of the other, and
@@ -817,6 +830,8 @@ runs `--exclude-tags golden`. Highlights:
   in-process WebSocket relay**: publish, REQ filter, cross-relay dedup,
   forged-signature rejection, and the no-relay throw that keeps
   store-and-forward as the backstop
+- `relay_sender_hidden_test` — nothing a relay holds names the sender once the
+  contact's phone opens a sealed frame, and what still does before that
 - `contact_card_test`, `contact_bootstrap_test` — the off-mesh first contact:
   card round-trip, tolerant parsing, tampered/forged-card rejection, and the
   relay introduction (announcement → `cc1:` content → frame → verified) with

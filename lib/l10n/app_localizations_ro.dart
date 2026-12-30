@@ -1326,7 +1326,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'Mesajele rămân criptate integral — un releu transportă doar același cadru sigilat pe care l-ar transporta Bluetooth. Află însă ce două chei comunică și când. Dezactivat implicit.';
+      'Mesajele rămân criptate integral — un releu transportă doar același cadru sigilat pe care l-ar transporta Bluetooth. Află însă pentru ce cheie este un mesaj și când; dacă aplicația contactului este mai veche, și cine l-a trimis. Activat implicit.';
 
   @override
   String get relaysMyAddress => 'Adresa ta pe relee';

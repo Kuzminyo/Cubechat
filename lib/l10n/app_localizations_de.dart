@@ -1321,7 +1321,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'Nachrichten bleiben Ende-zu-Ende-verschlüsselt — ein Relay transportiert nur denselben versiegelten Frame wie Bluetooth. Es erfährt aber, welche zwei Schlüssel miteinander sprechen und wann. Standardmäßig aus.';
+      'Nachrichten bleiben Ende-zu-Ende-verschlüsselt — ein Relay transportiert nur denselben versiegelten Frame wie Bluetooth. Es erfährt aber, für welchen Schlüssel eine Nachricht ist und wann; ist die App deines Kontakts älter, auch, wer sie gesendet hat. Standardmäßig an.';
 
   @override
   String get relaysMyAddress => 'Deine Relay-Adresse';

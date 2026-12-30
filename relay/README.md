@@ -33,8 +33,12 @@ author key. `write-policy.mjs` caps it at 16 KiB an event
 (`RADIO_MAX_BYTES`). See `lib/core/transport/nostr/radio_relay_link.dart`.
 
 It does mean **we** hold it. The honest reading: cubechat's operator can see
-which npub sent how much to which npub and when, on the media lane. The mesh
-still leaks none of that, and the relay lanes always leaked it to somebody.
+how much went to which npub and when. Until 2026-12-30 every stored event also
+said which npub sent it; now each is signed by a one-time key, and the frame is
+sealed whole (`cc2:`) for a contact whose app opens that. For an older app the
+frame still names the sender. And since a phone proves its npub here (NIP-42)
+on the socket it publishes on, whoever runs this machine could still match the
+two if they set out to. The mesh leaks none of this.
 
 ## What runs where
 

@@ -35,7 +35,7 @@ const _knownKey = 'devices.known';
 final ownDevicesProvider = ChangeNotifierProvider<OwnDevicesService>((ref) {
   final messaging = ref.watch(messagingServiceProvider);
   final platform = currentDevicePlatform;
-  return OwnDevicesService(
+  final devices = OwnDevicesService(
     send: (notice) async {
       final delivery = await messaging.sendOwnDeviceNotice(notice);
       DebugLog.instance.log('DEVICES', 'sent ${notice.kind.name}: $delivery');
@@ -76,6 +76,12 @@ final ownDevicesProvider = ChangeNotifierProvider<OwnDevicesService>((ref) {
     platform: platform,
     defaultName: defaultDeviceName(platform),
   );
+  // Handed over rather than asked for: this already depends on the service,
+  // and the service must not depend back.
+  devices.addListener(
+    () => messaging.ownDevicesOpenSealed = devices.allOpenSealed,
+  );
+  return devices;
 });
 
 const _profileAtKey = 'devices.profileAt';

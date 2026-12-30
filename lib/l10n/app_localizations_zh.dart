@@ -1267,7 +1267,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      '消息仍保持端到端加密——中继传送的只是与 Bluetooth 相同的密封数据帧。但它能知道哪两个密钥在通信以及通信时间。默认关闭。';
+      '消息仍保持端到端加密——中继传送的只是与 Bluetooth 相同的密封数据帧。但它能知道消息发往哪个密钥以及发送时间；如果对方的应用版本较旧，还能知道是谁发送的。默认开启。';
 
   @override
   String get relaysMyAddress => '你的中继地址';

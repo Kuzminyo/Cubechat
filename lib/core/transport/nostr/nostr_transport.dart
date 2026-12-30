@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 
 import '../../util/cost_meter.dart';
+import '../../util/debug_log.dart';
 import 'nostr_event.dart';
 import 'nostr_frame_codec.dart';
+import 'relay_wrap.dart';
 
 /// One inbound frame, and when the sender said they sent it.
 ///
@@ -47,7 +49,7 @@ const String kRecipientTag = 'p';
 /// housekeeping. That is a genuine leak and it is close to free anyway — a
 /// 190-byte event arriving every 70 seconds is a heartbeat to anyone watching
 /// sizes and timing, with or without this tag. What stays hidden is what it
-/// says, who wrote it, and what the two of you talk about.
+/// says and, since 2026-12-30, who wrote it (see `relay_wrap.dart`).
 ///
 /// Absent means "do not wake", so an old build simply rings no doorbell rather
 /// than ringing it wrongly.
@@ -62,8 +64,10 @@ const String kWakeTag = 'w';
 /// The cost is named rather than hidden. Beside `p`, this flag tells our relays
 /// — and anyone else reading the same relays — that the npub in `p` is being
 /// called, where before they could only tell that it had mail. It does not
-/// reveal who is calling: the sender is behind an ephemeral key, and the
-/// contents are inside the envelope.
+/// say who is calling: the event is signed by a key made for it, and the
+/// contents are inside the envelope. (True since 2026-12-30; this said so from
+/// the start, while the key was the account's own. To a contact on an older
+/// build the frame still names its sender — see `relay_wrap.dart`.)
 const String kCallTag = 'c';
 
 /// The network seam: publishes signed events to relays and streams back events
@@ -232,13 +236,19 @@ class NostrTransport {
   NostrTransport({
     required NostrEventSigner signer,
     required NostrRelayClient relay,
+    Future<Uint8List> Function(Uint8List sealed)? openSealed,
     DateTime Function()? clock,
   })  : _signer = signer,
         _relay = relay,
+        _openSealed = openSealed,
         _clock = clock ?? DateTime.now;
 
+  /// The account's key. It names the inbox and signs nothing sent here.
   final NostrEventSigner _signer;
   final NostrRelayClient _relay;
+
+  /// Opens a `cc2` body with the account's X25519 key.
+  final Future<Uint8List> Function(Uint8List sealed)? _openSealed;
   final DateTime Function() _clock;
 
   /// Our own Nostr pubkey (hex) — the address peers reach us at.
@@ -246,6 +256,10 @@ class NostrTransport {
 
   /// Build, sign and publish an event carrying [frameBytes] to the peer whose
   /// Nostr pubkey is [recipientNpubHex].
+  ///
+  /// The event is signed by a key made for it. [sealTo] is the recipient's
+  /// X25519 key when every device of theirs opens a sealed frame; without it
+  /// the frame goes as it is and names its sender. See `relay_wrap.dart`.
   /// [wakesPeer] marks this as something a person would want to be woken for —
   /// a message, not machinery. Defaults to false so anything added later has to
   /// say it out loud rather than inheriting a doorbell it does not need. See
@@ -258,21 +272,11 @@ class NostrTransport {
   Future<PublishReceipt> sendFrame({
     required String recipientNpubHex,
     required Uint8List frameBytes,
+    Uint8List? sealTo,
     bool wakesPeer = false,
     bool wakesCall = false,
     RelayLane lane = RelayLane.conversation,
   }) async {
-    final event = NostrEvent(
-      pubkey: _signer.npubHex,
-      createdAt: _clock().millisecondsSinceEpoch ~/ 1000,
-      kind: kCubechatFrameKind,
-      tags: [
-        [kRecipientTag, recipientNpubHex],
-        if (wakesPeer) [kWakeTag, '1'],
-        if (wakesCall) [kCallTag, '1'],
-      ],
-      content: NostrFrameCodec.encodeContent(frameBytes),
-    );
     // Timed because it is pure Dart on the UI isolate and there is a lot of it.
     // Every frame that leaves over the internet is one SHA-256 of the event
     // plus one BIP-340 signature, and `Secp256k1.sign` checks its own output,
@@ -280,7 +284,17 @@ class NostrTransport {
     // that made this worth counting.
     final signed = await CostMeter.instance.measure(
       'nostr-sign',
-      () => _signer.sign(event),
+      () => RelayWrap.event(
+        frame: frameBytes,
+        sealTo: sealTo,
+        kind: kCubechatFrameKind,
+        createdAt: _clock().millisecondsSinceEpoch ~/ 1000,
+        tags: [
+          [kRecipientTag, recipientNpubHex],
+          if (wakesPeer) [kWakeTag, '1'],
+          if (wakesCall) [kCallTag, '1'],
+        ],
+      ),
     );
     final receipt = await _relay.publish(signed, lane: lane);
     // **A frame that rings a doorbell goes on the conversation lane as well.**
@@ -328,8 +342,10 @@ class NostrTransport {
   Stream<InboundFrame> inboundFramesTimed() {
     return _relay
         .subscribe(recipientPubkeyHex: _signer.npubHex)
-        .map((e) {
-          final bytes = NostrFrameCodec.decodeContent(e.content);
+        // In order: a delete must not overtake the text it is about.
+        .asyncMap((e) async {
+          final bytes = NostrFrameCodec.decodeContent(e.content) ??
+              await _unseal(e.content);
           return bytes == null
               ? null
               : InboundFrame(
@@ -341,6 +357,20 @@ class NostrTransport {
         })
         .where((frame) => frame != null)
         .cast<InboundFrame>();
+  }
+
+  /// Null for anything that is not a frame sealed to us. Whoever knows our
+  /// address can publish to it, so a body that does not open is noise.
+  Future<Uint8List?> _unseal(String content) async {
+    final open = _openSealed;
+    final sealed = NostrFrameCodec.decodeSealed(content);
+    if (open == null || sealed == null) return null;
+    try {
+      return await open(sealed);
+    } catch (e) {
+      DebugLog.instance.log('NOSTR', 'a sealed frame did not open: $e');
+      return null;
+    }
   }
 
   /// The same stream for callers with nothing to date: the frame bytes alone.

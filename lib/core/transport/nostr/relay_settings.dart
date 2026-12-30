@@ -172,9 +172,10 @@ class RelaySettings {
   /// On by default since 986, which is a deliberate reversal.
   ///
   /// It was off, and the reasoning still stands as a description of the cost:
-  /// a relay never sees plaintext, but it does learn which two Nostr keys
-  /// exchanged a frame and when — metadata the Bluetooth mesh never leaks. So
-  /// this is not a free default and it is not being presented as one.
+  /// a relay never sees plaintext, but it does learn which Nostr key a frame is
+  /// for and when — and from whom, for a contact on an older build
+  /// (`relay_wrap.dart`). The Bluetooth mesh leaks none of that. So this is not
+  /// a free default and it is not being presented as one.
   ///
   /// What changed is the other side of the ledger. Off, a message to somebody
   /// who is not in Bluetooth range does not arrive at all until one of you

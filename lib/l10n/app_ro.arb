@@ -486,7 +486,7 @@
   "relaysTitle": "Rezervă prin internet",
   "relaysCardTitle": "Contactează persoane prin internet",
   "relaysCardSubtitle": "Când Bluetooth nu poate livra, trimite prin relee Nostr",
-  "relaysExplainer": "Mesajele rămân criptate integral — un releu transportă doar același cadru sigilat pe care l-ar transporta Bluetooth. Află însă ce două chei comunică și când. Dezactivat implicit.",
+  "relaysExplainer": "Mesajele rămân criptate integral — un releu transportă doar același cadru sigilat pe care l-ar transporta Bluetooth. Află însă pentru ce cheie este un mesaj și când; dacă aplicația contactului este mai veche, și cine l-a trimis. Activat implicit.",
   "relaysMyAddress": "Adresa ta pe relee",
   "relaysCopied": "Copiat",
   "circleLensTitle": "Camera frontală pentru mesaje rotunde",

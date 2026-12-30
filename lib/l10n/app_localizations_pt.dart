@@ -1323,7 +1323,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'As mensagens continuam com criptografia de ponta a ponta — um relay só transporta o mesmo pacote lacrado que o Bluetooth transportaria. Mas ele fica sabendo quais duas chaves estão conversando, e quando. Desativado por padrão.';
+      'As mensagens continuam com criptografia de ponta a ponta — um relay só transporta o mesmo pacote lacrado que o Bluetooth transportaria. Mas ele fica sabendo para qual chave é uma mensagem, e quando; se o app do seu contato for mais antigo, também quem a enviou. Ativado por padrão.';
 
   @override
   String get relaysMyAddress => 'Seu endereço nos relays';

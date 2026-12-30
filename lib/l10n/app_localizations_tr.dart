@@ -1317,7 +1317,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get relaysExplainer =>
-      'Mesajlar uçtan uca şifreli kalır — röle yalnızca Bluetooth\'un taşıyacağı mühürlü çerçevenin aynısını taşır. Ancak hangi iki anahtarın ne zaman konuştuğunu öğrenir. Varsayılan olarak kapalıdır.';
+      'Mesajlar uçtan uca şifreli kalır — röle yalnızca Bluetooth\'un taşıyacağı mühürlü çerçevenin aynısını taşır. Ancak bir mesajın hangi anahtara ne zaman gittiğini öğrenir; kişinizin uygulaması daha eskiyse kimin gönderdiğini de. Varsayılan olarak açıktır.';
 
   @override
   String get relaysMyAddress => 'Röle adresiniz';

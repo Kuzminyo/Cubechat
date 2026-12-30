@@ -135,6 +135,58 @@ class DeliveryConfirmations {
 
   bool confirms(String canonicalId) => _confirming.contains(canonicalId);
 
+  /// Contacts whose every device opens a frame sealed for the relays.
+  final Set<String> _sealed = <String>{};
+
+  /// Whether a frame for [canonicalId] may be sealed, hiding its sender from
+  /// the relays (`nostr/relay_wrap.dart`).
+  ///
+  /// The last answer that mentions it decides, both ways: a contact who links a
+  /// computer on an older build starts saying no, and sealing on would lose
+  /// that computer its messages without a word.
+  bool opensSealed(String canonicalId) => _sealed.contains(canonicalId);
+
+  /// A text on a relay this long, unanswered while its recipient writes to us,
+  /// has most likely gone past them. Not measured; an answer takes seconds.
+  static const Duration missedAfter = Duration(minutes: 2);
+
+  /// Contacts who wrote while a sealed text of ours lay unanswered.
+  final Set<String> _doubted = <String>{};
+
+  /// Stop sealing for contacts who seem not to open it any more, and take the
+  /// texts they missed off the relay's hands so they are published again.
+  /// True when there are any.
+  ///
+  /// The case is an account moved to a phone with an older build. It skips a
+  /// sealed frame without a word, so it could never tell us to stop: everything
+  /// we wrote would be lost for good. Being wrong costs one frame that names
+  /// its sender, until their next answer. Asked on the presence clock and not
+  /// at once, because their answer may be right behind their text.
+  bool takeDoubted() {
+    var missed = false;
+    for (final id in _doubted) {
+      if (!_sealed.contains(id)) continue;
+      for (final text in _missedBy(id).toList()) {
+        text.onRelay = false;
+        _sealed.remove(id);
+        missed = true;
+      }
+    }
+    _doubted.clear();
+    if (missed) onChanged?.call();
+    return missed;
+  }
+
+  Iterable<UnconfirmedText> _missedBy(String canonicalId) {
+    final before = _now().subtract(missedAfter);
+    return _waiting.values.where(
+      (t) =>
+          t.canonicalId == canonicalId &&
+          t.onRelay &&
+          t.firstSentAt.isBefore(before),
+    );
+  }
+
   UnconfirmedText? operator [](String wireId) => _waiting[wireId];
 
   int get waitingCount => _waiting.length;
@@ -168,8 +220,14 @@ class DeliveryConfirmations {
     String canonicalId,
     Set<String> wireIds, {
     required bool delivered,
+    bool? opensSealed,
   }) {
-    final learned = delivered && _confirming.add(canonicalId);
+    var learned = delivered && _confirming.add(canonicalId);
+    if (delivered && opensSealed != null) {
+      learned |= opensSealed
+          ? _sealed.add(canonicalId)
+          : _sealed.remove(canonicalId);
+    }
     var settled = false;
     for (final id in wireIds) {
       if (_waiting[id]?.canonicalId == canonicalId) {
@@ -205,6 +263,9 @@ class DeliveryConfirmations {
 
   /// A message from [canonicalId] is on this phone, now or already.
   void owe(String canonicalId, String wireId) {
+    if (_sealed.contains(canonicalId) && _missedBy(canonicalId).isNotEmpty) {
+      _doubted.add(canonicalId);
+    }
     final now = _now();
     final before = _answered.remove(wireId);
     if (before != null &&
@@ -250,11 +311,17 @@ class DeliveryConfirmations {
 
   List<String> exportConfirming() => _confirming.toList();
 
+  List<String> exportSealed() => _sealed.toList();
+
   /// What a restart left. Anything sent since launch is newer and stays.
   void restore({
     required Iterable<Map<dynamic, dynamic>> waiting,
     required Iterable<String> confirming,
+    Iterable<String> sealed = const <String>[],
   }) {
+    // Whoever answered since launch spoke more recently than the disk. Leaving
+    // them out until their next answer costs a frame sent as before.
+    _sealed.addAll(sealed.where((id) => !_confirming.contains(id)));
     _confirming.addAll(confirming);
     final since = Map.of(_waiting);
     _waiting.clear();
@@ -268,6 +335,8 @@ class DeliveryConfirmations {
   void clear() {
     _waiting.clear();
     _confirming.clear();
+    _sealed.clear();
+    _doubted.clear();
     _answered.clear();
     _owed.clear();
   }

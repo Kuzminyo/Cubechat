@@ -16,6 +16,7 @@ class OwnDevice {
     required this.platform,
     required this.lastSeen,
     this.leaving = false,
+    this.opensSealed = false,
   });
 
   final String idHex;
@@ -29,11 +30,16 @@ class OwnDevice {
   /// Told to sign out; it goes from the list when its goodbye comes.
   final bool leaving;
 
+  /// Its last hello said it opens a frame sealed for the relays. False for a
+  /// device on a build before 2026-12-30.
+  final bool opensSealed;
+
   OwnDevice copyWith({
     String? name,
     DevicePlatform? platform,
     DateTime? lastSeen,
     bool? leaving,
+    bool? opensSealed,
   }) =>
       OwnDevice(
         idHex: idHex,
@@ -41,6 +47,7 @@ class OwnDevice {
         platform: platform ?? this.platform,
         lastSeen: lastSeen ?? this.lastSeen,
         leaving: leaving ?? this.leaving,
+        opensSealed: opensSealed ?? this.opensSealed,
       );
 
   Map<String, Object> toJson() => {
@@ -49,6 +56,7 @@ class OwnDevice {
         'p': platform.tag,
         'seen': lastSeen.millisecondsSinceEpoch,
         if (leaving) 'leaving': true,
+        if (opensSealed) 'sealed': true,
       };
 
   static OwnDevice? fromJson(Object? raw) {
@@ -66,6 +74,7 @@ class OwnDevice {
       platform: DevicePlatform.fromByte(p is int ? p : 0),
       lastSeen: DateTime.fromMillisecondsSinceEpoch(seen, isUtc: true),
       leaving: raw['leaving'] == true,
+      opensSealed: raw['sealed'] == true,
     );
   }
 }
@@ -121,11 +130,30 @@ class OwnDevicesService extends ChangeNotifier {
 
   bool get started => _myId != null;
 
+  /// Every device of this account opens a frame sealed for the relays, as far
+  /// as this one knows. They share one address there, so a contact may seal
+  /// only when none of them would lose the message. Null while that is not
+  /// known: until the list has been read, and on a computer that has not heard
+  /// from the phone it was linked to — there is always one.
+  bool? get allOpenSealed {
+    if (!_listRead) return null;
+    if (_others.isEmpty) {
+      return switch (platform) {
+        DevicePlatform.android || DevicePlatform.ios => true,
+        _ => null,
+      };
+    }
+    return _others.every((d) => d.opensSealed);
+  }
+
+  bool _listRead = false;
+
   Future<void> start() async {
     if (started || _disposed) return;
     _myId = await store.id();
     _myName = (await store.name()) ?? defaultName;
     _others = _forgetQuiet(await load());
+    _listRead = true;
     if (_disposed) return;
     _subscription = _inbound.listen(_receive);
     _changed(persist: false);
@@ -183,6 +211,7 @@ class OwnDevicesService extends ChangeNotifier {
               name: notice.name ?? '',
               platform: notice.platform,
               lastSeen: at,
+              opensSealed: notice.opensSealed,
             ),
           ];
         } else if (at.isAfter(known.lastSeen)) {
@@ -193,6 +222,7 @@ class OwnDevicesService extends ChangeNotifier {
                       name: notice.name,
                       platform: notice.platform,
                       lastSeen: at,
+                      opensSealed: notice.opensSealed,
                     )
                   : d,
           ];

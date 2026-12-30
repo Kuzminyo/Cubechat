@@ -29,12 +29,15 @@ import 'nostr_transport.dart';
 class Secp256k1NostrSigner implements NostrEventSigner {
   Secp256k1NostrSigner._(this._signingKey, this.npubHex);
 
-  /// The scalar with its public point already derived. This key is fixed for
-  /// the life of the process — it comes from the identity seed and nothing
-  /// rotates it — so the derivation is one scalar multiplication paid at
-  /// construction rather than one per event. Signing was doing it again on
-  /// every publish, and a publish happens per recipient, per read receipt and
-  /// per presence beacon. See [Secp256k1SigningKey].
+  /// The scalar with its public point already derived. The account's key is
+  /// fixed for the life of the process, so its derivation is one scalar
+  /// multiplication paid at construction rather than one per signature. See
+  /// [Secp256k1SigningKey].
+  ///
+  /// Since 2026-12-30 that key signs only what has to name the account: a
+  /// relay's AUTH challenge and requests to our own servers. An event carrying
+  /// a frame pays for a key of its own — see `relay_wrap.dart` for what that
+  /// costs and why it is worth it.
   final Secp256k1SigningKey _signingKey;
 
   @override
@@ -55,6 +58,15 @@ class Secp256k1NostrSigner implements NostrEventSigner {
     final key = Secp256k1.prepareSigningKey(scalar);
     return Secp256k1NostrSigner._(key, _hex(key.publicKeyX));
   }
+
+  /// A key derived from nothing, for one event or one connection.
+  static Future<Secp256k1NostrSigner> oneTime() =>
+      deriveFromSeed(_randomBytes(32));
+
+  /// [sign] without ever leaving this isolate, for a caller already on one of
+  /// its own.
+  Future<NostrEvent> signHere(NostrEvent event) =>
+      _signHere(event, _signingKey);
 
   /// From this much content up, an event is signed on an isolate of its own.
   ///

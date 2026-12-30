@@ -1387,7 +1387,8 @@ void main() {
     await _until(() => relay.received.isNotEmpty, reason: 'EVENT at relay');
     final ev = relay.received.single;
     expect(ev['kind'], kCubechatFrameKind);
-    expect(ev['pubkey'], signer.npubHex);
+    // Not the account's key: a relay is not told who is writing.
+    expect(ev['pubkey'], isNot(signer.npubHex));
     expect((ev['tags'] as List).first, [kRecipientTag, 'ab' * 32]);
     // The relay only ever sees the opaque, already-encrypted cubechat frame.
     expect(

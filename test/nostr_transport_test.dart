@@ -54,9 +54,8 @@ class _FakeRelay implements NostrRelayClient {
   }
 }
 
-/// Stand-in for the secp256k1 signer: fills in a real event id but a dummy
-/// signature. The transport/relay flow doesn't depend on the signature scheme,
-/// so this is enough to prove the plumbing end-to-end.
+/// Stand-in for the account's key. It names the inbox; the events themselves
+/// are signed by keys of their own (`relay_wrap.dart`).
 class _FakeSigner implements NostrEventSigner {
   _FakeSigner(this.npubHex);
 
@@ -106,7 +105,11 @@ void main() {
 
       expect(relay.published, hasLength(1));
       final ev = relay.published.single;
-      expect(ev.pubkey, alice.npubHex);
+      expect(
+        ev.pubkey,
+        isNot(alice.npubHex),
+        reason: 'signed by a key made for it, not by the account',
+      );
       expect(ev.kind, kCubechatFrameKind);
       expect(ev.firstTagValue(kRecipientTag), bob.npubHex);
       expect(ev.content.startsWith(NostrFrameCodec.scheme), isTrue);

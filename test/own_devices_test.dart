@@ -72,6 +72,68 @@ void main() {
         answerRequested: answer,
       );
 
+  group('whether a contact may seal frames for the relays', () {
+    OwnDevicesService on(DevicePlatform platform) => OwnDevicesService(
+          send: (n) async => sent.add(n),
+          inbound: inbound.stream,
+          store: store,
+          load: () async => onDisk,
+          save: (list) async => saved = list,
+          platform: platform,
+          defaultName: 'x',
+          now: () => clock,
+        );
+    OwnDeviceNotice says(Uint8List from, bool opensSealed) =>
+        OwnDeviceNotice.decode(
+          OwnDeviceNotice.hello(
+            deviceId: from,
+            sentAtMs: clock.millisecondsSinceEpoch,
+            name: 'x',
+            platform: DevicePlatform.windows,
+            opensSealed: opensSealed,
+          ).encode(),
+        );
+
+    test('the oldest of our devices decides, and a restart keeps it', () {
+      fakeAsync((async) {
+        final devices = on(DevicePlatform.android);
+        expect(devices.allOpenSealed, isNull, reason: 'the list is not read');
+        unawaited(devices.start());
+        async.flushMicrotasks();
+        expect(sent.single.opensSealed, isTrue);
+        expect(devices.allOpenSealed, isTrue, reason: 'a phone on its own');
+
+        inbound.add(says(laptop, false));
+        expect(devices.allOpenSealed, isFalse);
+        expect(
+          OwnDevice.fromJson(saved!.single.toJson())!.opensSealed,
+          isFalse,
+        );
+
+        clock = clock.add(const Duration(minutes: 1));
+        inbound.add(says(laptop, true));
+        expect(devices.allOpenSealed, isTrue, reason: 'it was updated');
+        expect(
+          OwnDevice.fromJson(saved!.single.toJson())!.opensSealed,
+          isTrue,
+        );
+        devices.dispose();
+      });
+    });
+
+    test('a computer waits to hear from the phone it belongs to', () {
+      fakeAsync((async) {
+        final devices = on(DevicePlatform.windows);
+        unawaited(devices.start());
+        async.flushMicrotasks();
+        expect(devices.allOpenSealed, isNull);
+        inbound.add(says(phone, true));
+        expect(devices.allOpenSealed, isTrue);
+        devices.dispose();
+      });
+    });
+  });
+
   test('starting says hello and asks the others to answer', () {
     fakeAsync((async) {
       final devices = build();

@@ -512,7 +512,12 @@ class ChatInbound implements InboundModule {
     // Before the ticks: whatever was still going to be sent again is not.
     _ref
         .read(deliveryConfirmationsProvider)
-        .arrived(canonical, ids, delivered: delivered);
+        .arrived(
+          canonical,
+          ids,
+          delivered: delivered,
+          opensSealed: r.opensSealed,
+        );
     if (delivered) {
       var moved = messages.markArrived(canonical, ids);
       if (canonical != peerId) moved += messages.markArrived(peerId, ids);
