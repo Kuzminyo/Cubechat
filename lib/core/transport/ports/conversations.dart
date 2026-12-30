@@ -35,7 +35,7 @@ abstract interface class Conversations {
     int? hops,
   });
 
-  void markDeliveredBatch(
+  void markSentBatch(
     Map<String, Set<String>> byChat,
     MessageRoute route,
   );

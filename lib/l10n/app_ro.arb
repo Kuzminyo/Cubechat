@@ -283,6 +283,8 @@
   "chatSend": "Trimite",
   "chatToday": "Azi",
   "chatYesterday": "Ieri",
+  "chatSent": "Trimis",
+  "chatRouteSentVia": "Trimis: {route}",
   "chatDelivered": "Livrat",
   "chatRead": "Citit",
   "chatSending": "Se trimite",

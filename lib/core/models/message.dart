@@ -1,7 +1,16 @@
 import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 
-enum MessageStatus { sending, delivered, read, failed }
+/// How far one of our messages has got.
+///
+/// [sent] left this phone: a neighbour or a relay took it, which is all this
+/// phone can see by itself. [delivered] is the recipient's own phone saying it
+/// has it. Until 2026-12-30 there was no [sent], and a message was "delivered"
+/// the moment any phone nearby accepted it.
+///
+/// A message to a room stays at [sent]: nobody can say it reached everybody,
+/// and [Message.readBy] says who has seen it.
+enum MessageStatus { sending, sent, delivered, read, failed }
 
 /// One person's acknowledgement that they have seen a channel message.
 ///

@@ -283,6 +283,8 @@
   "chatSend": "إرسال",
   "chatToday": "اليوم",
   "chatYesterday": "أمس",
+  "chatSent": "أُرسلت",
+  "chatRouteSentVia": "أُرسلت: {route}",
   "chatDelivered": "تم التسليم",
   "chatRead": "مقروءة",
   "chatSending": "جارٍ الإرسال",

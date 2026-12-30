@@ -1284,6 +1284,18 @@ abstract class AppLocalizations {
   /// **'Yesterday'**
   String get chatYesterday;
 
+  /// One tick: the message left this phone, and the recipient's phone has not said it arrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get chatSent;
+
+  /// No description provided for @chatRouteSentVia.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent: {route}'**
+  String chatRouteSentVia(String route);
+
   /// No description provided for @chatDelivered.
   ///
   /// In en, this message translates to:

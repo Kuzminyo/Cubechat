@@ -59,6 +59,7 @@ import 'chat_session.dart';
 import 'chat_session_manager.dart';
 import 'contact_card.dart';
 import 'dedup_cache.dart';
+import 'delivery_confirmations.dart';
 import 'store_forward_cache.dart';
 import 'envelope.dart';
 import 'mesh_routes.dart';
@@ -276,6 +277,12 @@ String handshakeRosterName(
 ///      to [Conversations]
 class MessagingService {
   MessagingService(this._ref) {
+    _confirmations
+      ..onOwed = _scheduleConfirmations
+      ..onChanged = () {
+        if (!_disposed) _scheduleRelayPersist();
+      }
+      ..onSettled = _letGoOfHeldCopies;
     _wirePeripheralEvents();
     _startAnnouncementTimer();
     _startPresenceTimer();
@@ -1963,7 +1970,7 @@ class MessagingService {
         );
     // Whether a transient send actually left the phone.
     //
-    // A filed message records its own fate — the store gets `delivered` or
+    // A filed message records its own fate — the store gets `sent` or
     // `queued` and the tick in the bubble follows it. A transient one is filed
     // nowhere, so its fate had no way out of this method: the caller awaited,
     // nothing threw, and "no route" was a line in the log and nothing else.
@@ -2103,6 +2110,14 @@ class MessagingService {
       MessageRoute? deliveredRoute;
       // Non-null by here; a closure cannot see that promotion, a final can.
       final relayPeer = canonicalId;
+      // Sent before, and still unconfirmed: this is a second try, not the
+      // first. A relay that has it keeps it for days and needs no other copy,
+      // and a phone that never confirms anything is not rung about silence.
+      final tryingAgain = resendOf?.status == MessageStatus.sent;
+      final onRelay =
+          resendId != null && (_confirmations[resendId]?.onRelay ?? false);
+      final rings = !transient &&
+          (!tryingAgain || _confirmations.confirms(canonicalId));
 
       // The internet first, if this conversation asked for it.
       //
@@ -2115,11 +2130,12 @@ class MessagingService {
       // data, and tells a relay nothing; somebody on a poor link and good wifi
       // wants the opposite, and only they can know that.
       if (!transient &&
+          !onRelay &&
           _ref
               .read(conversationPrefsProvider)
               .prefersRelay(canonicalId) &&
           await _whileTextOnRelay(
-            () => _sendOverNostr(relayPeer, wireBytes, wakesPeer: true),
+            () => _sendOverNostr(relayPeer, wireBytes, wakesPeer: rings),
           )) {
         deliveredVia = 1;
         deliveredRoute = MessageRoute.internet;
@@ -2174,12 +2190,13 @@ class MessagingService {
       // `transient` already exists to mean "not a message a person wrote" —
       // the branch above consults it — and this one simply did not ask.
       if (deliveredVia == 0 &&
+          !onRelay &&
           await _whileTextOnRelay(
             counts: !transient,
             () => _sendOverNostr(
               relayPeer,
               wireBytes,
-              wakesPeer: !transient,
+              wakesPeer: rings,
               // `transient` is the map beacon and nothing else — the only two
               // callers that set it are `MapPresenceController`'s publish and
               // its retraction. So it is also the answer to which lane this
@@ -2205,16 +2222,32 @@ class MessagingService {
               .log('MAP', 'presence beacon to $canonicalId found no route');
         }
       } else if (deliveredVia > 0) {
-        messages.updateStatus(canonicalId, msg.id, MessageStatus.delivered);
-        messages.updateRoute(
-            canonicalId, msg.id, deliveredRoute ?? MessageRoute.mesh,
-            hops: deliveredRoute == MessageRoute.bluetooth ? 1 : null);
+        // Sent, not delivered: a link took the bytes, and unless it is the
+        // recipient's own nobody has said they went any further. The tick moves
+        // on when their phone answers — see `delivery_confirmations.dart`.
+        final route = deliveredRoute ?? MessageRoute.mesh;
+        final hops = route == MessageRoute.bluetooth ? 1 : null;
+        messages.updateStatus(canonicalId, msg.id, MessageStatus.sent);
+        messages.updateRoute(canonicalId, msg.id, route, hops: hops);
         if (chatId != canonicalId) {
-          messages.updateStatus(chatId, msg.id, MessageStatus.delivered);
-          messages.updateRoute(
-              chatId, msg.id, deliveredRoute ?? MessageRoute.mesh,
-              hops: deliveredRoute == MessageRoute.bluetooth ? 1 : null);
+          messages.updateStatus(chatId, msg.id, MessageStatus.sent);
+          messages.updateRoute(chatId, msg.id, route, hops: hops);
         }
+        _awaitConfirmation(
+          canonicalId: canonicalId,
+          messageId: msg.id,
+          wireId: TransportEnvelope.hashHex(msgId),
+          frame: wireBytes,
+          route: route,
+          peerHash: peerHash,
+        );
+      } else if (tryingAgain) {
+        // The second try found no road. It is not waiting for its first one,
+        // so it stays "sent" and the next road picks it up.
+        _confirmations[TransportEnvelope.hashHex(msgId)]
+          ?..frame = wireBytes
+          ..mintedAt = DateTime.now()
+          ..offeredTo.clear();
       } else {
         messages.updateRoute(canonicalId, msg.id, MessageRoute.queued);
         if (chatId != canonicalId) {
@@ -2223,7 +2256,7 @@ class MessagingService {
         // Recipient unreachable right now → opportunistic store-and-forward:
         // hold the encrypted frame and hand it over the moment they connect
         // (handled by _flushStoreForwardFor on the next handshake). The
-        // message stays "sending" until then; _outbox flips it to delivered
+        // message stays "sending" until then; _outbox flips it to sent
         // once it's actually handed off.
         _store.store(
           destHash: peerHash,
@@ -2261,7 +2294,8 @@ class MessagingService {
     } catch (e, st) {
       DebugLog.instance.log('NOISE', 'sendText FAILED: $e');
       debugPrint('sendText failed: $e\n$st');
-      if (!transient) {
+      // A second try that broke says nothing about the first, which left.
+      if (!transient && resendOf?.status != MessageStatus.sent) {
         messages.updateStatus(canonicalId, msg.id, MessageStatus.failed);
         if (chatId != canonicalId) {
           messages.updateStatus(chatId, msg.id, MessageStatus.failed);
@@ -2717,9 +2751,9 @@ class MessagingService {
         await handle.close();
       }
 
-      messages.updateStatus(canonicalId, msg.id, MessageStatus.delivered);
+      messages.updateStatus(canonicalId, msg.id, MessageStatus.sent);
       if (chatId != canonicalId) {
-        messages.updateStatus(chatId, msg.id, MessageStatus.delivered);
+        messages.updateStatus(chatId, msg.id, MessageStatus.sent);
       }
       transfers.setStatus(transferId, FileTransferStatus.completed);
       _logTransferSent(
@@ -3121,9 +3155,9 @@ class MessagingService {
         }
       }
       _ref.read(mediaSendProgressProvider.notifier).clear(msg.id);
-      messages.updateStatus(canonicalId, msg.id, MessageStatus.delivered);
+      messages.updateStatus(canonicalId, msg.id, MessageStatus.sent);
       if (chatId != canonicalId) {
-        messages.updateStatus(chatId, msg.id, MessageStatus.delivered);
+        messages.updateStatus(chatId, msg.id, MessageStatus.sent);
       }
       _logTransferSent(
         'IMG',
@@ -3427,9 +3461,9 @@ class MessagingService {
         }
       }
       _ref.read(mediaSendProgressProvider.notifier).clear(msg.id);
-      messages.updateStatus(canonicalId, msg.id, MessageStatus.delivered);
+      messages.updateStatus(canonicalId, msg.id, MessageStatus.sent);
       if (chatId != canonicalId) {
-        messages.updateStatus(chatId, msg.id, MessageStatus.delivered);
+        messages.updateStatus(chatId, msg.id, MessageStatus.sent);
       }
       _logTransferSent(
         'VOICE',
@@ -3833,6 +3867,7 @@ class MessagingService {
   /// next Bluetooth handshake, whichever comes first.
   Future<void> _flushOutboxOverRelay() async {
     if (_disposed) return;
+    unawaited(_offerUnconfirmedToRelay());
     // First, and before the empty check: after a restart [_outbox] is empty
     // while the conversation still shows messages waiting, and those are
     // exactly the ones this has to find. See [_remintQueued].
@@ -3841,7 +3876,8 @@ class MessagingService {
     if (_flushingOutbox) return;
     _flushingOutbox = true;
     final messages = _ref.read(conversationsProvider);
-    final delivered = <String, Set<String>>{};
+    final wentOut = <String, Set<String>>{};
+    final carried = <String, _OutboxRef>{};
     var failures = 0;
     // Texts on their way: on a slow link presence and receipts wait for them —
     // see [textWaitingForRelay]. Taken back in the `finally` below.
@@ -3876,10 +3912,11 @@ class MessagingService {
         _outbox.remove(entry.key);
         // Collected, not applied. Reporting each landing on its own woke
         // every screen watching the message store once per message; the batch
-        // goes in after the loop — see [Conversations.markDeliveredBatch].
+        // goes in after the loop — see [Conversations.markSentBatch].
         for (final id in {ref.canonicalId, ref.chatId}) {
-          (delivered[id] ??= <String>{}).add(ref.messageId);
+          (wentOut[id] ??= <String>{}).add(ref.messageId);
         }
+        carried[entry.key] = ref;
         DebugLog.instance.log(
           'NOSTR',
           'queued message to ${ref.canonicalId} went out by relay',
@@ -3890,7 +3927,17 @@ class MessagingService {
       // Applied on every exit, including the early return that gives up after
       // three failures: what did go out has gone out, and the sender is owed
       // the tick for it.
-      messages.markDeliveredBatch(delivered, MessageRoute.internet);
+      messages.markSentBatch(wentOut, MessageRoute.internet);
+      for (final MapEntry(key: wireId, value: ref) in carried.entries) {
+        _awaitConfirmation(
+          canonicalId: ref.canonicalId,
+          messageId: ref.messageId,
+          wireId: wireId,
+          frame: ref.frameBytes,
+          mintedAt: ref.mintedAt,
+          route: MessageRoute.internet,
+        );
+      }
       _textLeftRelay();
     }
   }
@@ -5519,7 +5566,7 @@ class MessagingService {
       messages.updateStatus(
         canonicalId,
         msg.id,
-        fanout > 0 ? MessageStatus.delivered : MessageStatus.sending,
+        fanout > 0 ? MessageStatus.sent : MessageStatus.sending,
       );
       DebugLog.instance
           .log('CHAN', 'channel post to ${channel.name} fanout=$fanout');
@@ -5668,7 +5715,7 @@ class MessagingService {
       messages.updateStatus(
         channel.name,
         msg.id,
-        fanout > 0 ? MessageStatus.delivered : MessageStatus.sending,
+        fanout > 0 ? MessageStatus.sent : MessageStatus.sending,
       );
       messages.updateRoute(
         channel.name,
@@ -5792,7 +5839,7 @@ class MessagingService {
       messages.updateStatus(
         channel.name,
         msg.id,
-        fanout > 0 ? MessageStatus.delivered : MessageStatus.sending,
+        fanout > 0 ? MessageStatus.sent : MessageStatus.sending,
       );
       messages.updateRoute(
         channel.name,
@@ -5997,7 +6044,7 @@ class MessagingService {
       messages.updateStatus(
         channel.name,
         message.id,
-        fanout > 0 ? MessageStatus.delivered : MessageStatus.sending,
+        fanout > 0 ? MessageStatus.sent : MessageStatus.sending,
       );
       messages.updateRoute(
         channel.name,
@@ -8018,6 +8065,9 @@ class MessagingService {
     if (!replaying && !_dedup.acceptEnvelope(env)) {
       DebugLog.instance
           .log('NOISE', 'drop transport: duplicate (origin+msgId)');
+      // Dropped before it is opened, so nothing further on would notice that
+      // its sender is asking again because our answer never reached them.
+      _confirmations.heardAgain(TransportEnvelope.hashHex(env.msgId));
       return;
     }
 
@@ -8461,7 +8511,11 @@ class MessagingService {
       }
 
       // Old, and not the kind of thing that survives being old.
-      if (stale && !survivesReplayWindow(unpacked.type)) return;
+      if (stale &&
+          !survivesReplayWindow(unpacked.type) &&
+          !saysItArrived(unpacked.type, unpacked.body)) {
+        return;
+      }
       // What the sender's own clock said, falling back to what the relay
       // recorded when they published, and finally to now. All three are the
       // same moment when nothing has gone wrong; they differ exactly when this
@@ -10831,6 +10885,405 @@ class MessagingService {
     }
   }
 
+  // -------------------- sent, until the recipient says so --------------------
+
+  /// What is waiting to be confirmed, and what we owe a confirmation for —
+  /// see `delivery_confirmations.dart`.
+  late final DeliveryConfirmations _confirmations =
+      _ref.read(deliveryConfirmationsProvider);
+
+  /// How long a text that went down a known road is given to be answered
+  /// before a relay is asked to carry it too.
+  ///
+  /// Not measured. The answer waits up to a second at the far end
+  /// ([_confirmGap]) and each hop is a store-and-forward of two small frames,
+  /// so a working road of a few hops answers well inside it.
+  Duration _confirmWait = const Duration(seconds: 8);
+
+  @visibleForTesting
+  set debugConfirmWait(Duration wait) => _confirmWait = wait;
+
+  /// How long arrivals are gathered before they are confirmed, so a burst of
+  /// texts is one frame back and not one each. Longer on a slow link, where
+  /// the receipt would share a few KB/s with somebody's sentence — and still
+  /// inside [_confirmWait], which the other phone is counting.
+  static const Duration _confirmGap = Duration(seconds: 1);
+  static const Duration _confirmGapSlow = Duration(seconds: 5);
+
+  /// Past this a text is flooded again: every phone forgets the frames it
+  /// passed on after an hour ([_dedup]), and before that would drop this one.
+  static const Duration _floodAgainAfter = Duration(minutes: 61);
+
+  /// The newest of them that one neighbour, or one hour, is asked to carry. A
+  /// day of unanswered texts must not become a burst on somebody else's radio.
+  static const int _maxCarriedForOthers = 20;
+
+  final Set<Timer> _confirmWaits = {};
+  Timer? _confirmTimer;
+  bool _offeringUnconfirmed = false;
+  bool _tryingAgain = false;
+
+  /// Relay publishes of unconfirmed texts under way, by wire id.
+  final Set<String> _offeringToRelay = {};
+
+  /// Our copy of [messageId], if it is still there and still only "sent".
+  ///
+  /// Asked before every further try, because the message may have gone in the
+  /// meantime — deleted, expired, taken back — and what the user threw away
+  /// must not be delivered an hour later.
+  Message? _stillUnconfirmed(String canonicalId, String messageId) {
+    final list = _ref.read(messagesProvider)[canonicalId];
+    if (list == null) return null;
+    for (var i = list.length - 1; i >= 0; i--) {
+      final m = list[i];
+      if (m.id == messageId) {
+        return m.isMine && m.status == MessageStatus.sent ? m : null;
+      }
+    }
+    return null;
+  }
+
+  /// A text has just left by [route]. Keep it until its recipient answers, and
+  /// see that it has more than one chance to get there.
+  void _awaitConfirmation({
+    required String canonicalId,
+    required String messageId,
+    required String wireId,
+    required Uint8List frame,
+    required MessageRoute route,
+    DateTime? mintedAt,
+    Uint8List? peerHash,
+  }) {
+    if (_disposed) return;
+    // The answer can beat us here.
+    if (_stillUnconfirmed(canonicalId, messageId) == null) {
+      _confirmations.drop(wireId);
+      return;
+    }
+    final before = _confirmations[wireId];
+    final answers = _confirmations.confirms(canonicalId);
+    final onRelay = route == MessageRoute.internet || (before?.onRelay ?? false);
+    final direct =
+        route == MessageRoute.bluetooth && hasDirectLinkTo(canonicalId);
+    // A build that never answers, and the text has gone the surest way there
+    // is. Waiting would be waiting for nothing.
+    if (!answers && (onRelay || direct)) {
+      _confirmations.drop(wireId);
+      return;
+    }
+    final now = DateTime.now();
+    final text = UnconfirmedText(
+      canonicalId: canonicalId,
+      messageId: messageId,
+      wireId: wireId,
+      frame: frame,
+      mintedAt: mintedAt ?? now,
+      firstSentAt: before?.firstSentAt ?? now,
+      onRelay: onRelay,
+      meshRetried: before?.meshRetried ?? false,
+      offeredTo: route == MessageRoute.internet
+          ? null
+          : directPeerHexes().toSet(),
+    );
+    _confirmations.watch(text);
+    if (onRelay) return;
+    // Somebody else's link took it, and nothing from the recipient has come in
+    // through the mesh lately: whether it leads to them is a guess. The
+    // internet used to be skipped on that guess, and so was dialling the
+    // recipient when the scanner could see them: the text was lost behind a
+    // "delivered" tick whenever a stranger's phone happened to be near.
+    final roadKnown =
+        direct || (peerHash != null && _routes.towards(peerHash) != null);
+    if (!roadKnown) unawaited(_dialRecipientInRange(canonicalId));
+    if (_nostr == null) return;
+    if (!roadKnown) {
+      unawaited(_offerToRelay(text, rings: before == null || answers));
+      return;
+    }
+    late final Timer wait;
+    wait = Timer(_confirmWait, () {
+      _confirmWaits.remove(wait);
+      final still = _confirmations[wireId];
+      // Rung only when silence means something. A phone that never answers
+      // most likely has it already.
+      if (still != null) unawaited(_offerToRelay(still, rings: answers));
+    });
+    _confirmWaits.add(wait);
+  }
+
+  /// Give [text] to the relays, which keep it for days. True when there is
+  /// nothing more to do for it here.
+  Future<bool> _offerToRelay(
+    UnconfirmedText text, {
+    required bool rings,
+  }) async {
+    if (_disposed || text.onRelay) return true;
+    if (_stillUnconfirmed(text.canonicalId, text.messageId) == null) {
+      _confirmations.drop(text.wireId);
+      return true;
+    }
+    if (!_offeringToRelay.add(text.wireId)) return true;
+    try {
+      final accepted = await _whileTextOnRelay(
+        () => _sendOverNostr(
+          text.canonicalId,
+          text.frame,
+          wakesPeer: rings,
+        ),
+      );
+      if (!accepted || _disposed) return false;
+      text.onRelay = true;
+      if (_stillUnconfirmed(text.canonicalId, text.messageId) == null) {
+        _confirmations.drop(text.wireId);
+        return true;
+      }
+      // Of the roads it took, the one that will still be there tomorrow.
+      _ref.read(conversationsProvider).updateRoute(
+            text.canonicalId,
+            text.messageId,
+            MessageRoute.internet,
+          );
+      if (_confirmations.confirms(text.canonicalId)) {
+        _scheduleRelayPersist();
+      } else {
+        _confirmations.drop(text.wireId);
+      }
+      return true;
+    } finally {
+      _offeringToRelay.remove(text.wireId);
+    }
+  }
+
+  /// A relay came up: whatever the mesh took and nobody confirmed goes there.
+  Future<void> _offerUnconfirmedToRelay() async {
+    if (_disposed || _offeringUnconfirmed || _nostr == null) return;
+    if (_confirmations.owesAnything) _scheduleConfirmations();
+    _offeringUnconfirmed = true;
+    try {
+      final peers = _ref.read(knownPeersProvider);
+      var failures = 0;
+      for (final text in _confirmations.waiting) {
+        if (_disposed) return;
+        if (text.onRelay ||
+            peers[text.canonicalId]?.nostrPubkey?.length != 32) {
+          continue;
+        }
+        if (_isPastShelfLife(text)) {
+          await _sendAgain(text);
+        } else if (!await _offerToRelay(
+          text,
+          rings: _confirmations.confirms(text.canonicalId),
+        )) {
+          // Three in a row is the link, not the recipients — the rule of
+          // [_flushOutboxOverRelay].
+          if (++failures >= 3) return;
+          continue;
+        }
+        failures = 0;
+        await Future<void>.delayed(relayFanoutPacing);
+      }
+    } finally {
+      _offeringUnconfirmed = false;
+    }
+  }
+
+  bool _isPastShelfLife(UnconfirmedText text) =>
+      DateTime.now().difference(text.mintedAt) >= _queuedFrameShelfLife;
+
+  /// Sign [text] afresh and send it by every road there is, under the id it
+  /// already has.
+  Future<void> _sendAgain(UnconfirmedText text) async {
+    final m = _stillUnconfirmed(text.canonicalId, text.messageId);
+    if (m == null) {
+      _confirmations.drop(text.wireId);
+      return;
+    }
+    await sendText(
+      text.canonicalId,
+      m.text,
+      replyToWireId: m.replyToWireId,
+      replyPreview: m.replyPreview,
+      resendOf: m,
+    );
+  }
+
+  /// [session] has just come up. What is waiting for this very person goes
+  /// straight to them, and a few of the newest for others go along: this
+  /// neighbour may be the one who walks towards them.
+  Future<void> _handOverUnconfirmed(ChatSession session) async {
+    final peerHex = session.remotePubkeyHex;
+    if (peerHex == null || _disposed) return;
+    if (_confirmations.owesAnything) _scheduleConfirmations();
+    final since = DateTime.now().subtract(DeliveryConfirmations.floodFor);
+    final waiting = _confirmations.waiting;
+    final theirs = [
+      for (final t in waiting)
+        if (t.canonicalId == peerHex) t,
+    ];
+    final others = [
+      for (final t in waiting.reversed)
+        if (t.canonicalId != peerHex &&
+            t.firstSentAt.isAfter(since) &&
+            !t.offeredTo.contains(peerHex) &&
+            _confirmations.confirms(t.canonicalId))
+          t,
+    ].take(_maxCarriedForOthers);
+    for (final text in [...theirs, ...others]) {
+      if (_disposed) return;
+      if (_stillUnconfirmed(text.canonicalId, text.messageId) == null) {
+        _confirmations.drop(text.wireId);
+        continue;
+      }
+      if (_isPastShelfLife(text)) {
+        await _sendAgain(text);
+      } else {
+        if (!await _writeDirectOnly(peerHex, text.frame)) return;
+        text.offeredTo.add(peerHex);
+        if (text.canonicalId == peerHex) {
+          _ref.read(conversationsProvider).updateRoute(
+                peerHex,
+                text.messageId,
+                MessageRoute.bluetooth,
+                hops: 1,
+              );
+          if (!_confirmations.confirms(peerHex)) {
+            _confirmations.drop(text.wireId);
+          }
+        }
+      }
+      // The same pause as [_flushStoreForwardFor], for the same stacks.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  /// On the presence clock: one early second try for a text the mesh may have
+  /// lost, and then once an hour for a day.
+  ///
+  /// Only to contacts whose phone confirms. For the rest, silence is what a
+  /// delivered message looks like too.
+  Future<void> _retryUnconfirmed() async {
+    if (_disposed || _tryingAgain) return;
+    final linked = _hasAnyLink;
+    if (_confirmations.owesAnything &&
+        (linked || _relayClient?.isConnected == true)) {
+      _scheduleConfirmations();
+    }
+    if (!linked || _confirmations.waitingCount == 0) return;
+    _tryingAgain = true;
+    try {
+      final now = DateTime.now();
+      final since = now.subtract(DeliveryConfirmations.floodFor);
+      final newest = [
+        for (final t in _confirmations.waiting.reversed)
+          if (t.firstSentAt.isAfter(since) &&
+              _confirmations.confirms(t.canonicalId))
+            t,
+      ].take(_maxCarriedForOthers);
+      for (final text in newest) {
+        if (_disposed) return;
+        final age = now.difference(text.mintedAt);
+        if (age >= _floodAgainAfter) {
+          await _sendAgain(text);
+        } else if (!text.meshRetried &&
+            !text.onRelay &&
+            age >= presenceHeartbeat &&
+            !_isPastShelfLife(text)) {
+          text.meshRetried = true;
+          if (_stillUnconfirmed(text.canonicalId, text.messageId) == null) {
+            _confirmations.drop(text.wireId);
+            continue;
+          }
+          await _fanoutAllLinks(text.frame, excludePeerId: null);
+        } else {
+          continue;
+        }
+        await Future<void>.delayed(relayFanoutPacing);
+      }
+    } finally {
+      _tryingAgain = false;
+    }
+  }
+
+  /// Their recipient has them, so no copy of ours is worth carrying further.
+  void _letGoOfHeldCopies(Set<String> wireIds) {
+    if (_disposed) return;
+    var held = false;
+    for (final id in wireIds) {
+      held = _outbox.remove(id) != null || held;
+      held = _store.discardMsgId(id) || held;
+    }
+    if (held) _scheduleRelayPersist();
+  }
+
+  void _scheduleConfirmations() {
+    if (_disposed || _confirmTimer != null) return;
+    _confirmTimer = Timer(isSlowNetwork ? _confirmGapSlow : _confirmGap, () {
+      _confirmTimer = null;
+      unawaited(_sendConfirmations());
+    });
+  }
+
+  /// Tell everybody whose messages are on this phone that they are.
+  ///
+  /// By the road receipts take, which tries a relay as well unless the person
+  /// is a direct neighbour, and never rings: it is news to a phone, not to
+  /// anybody holding one. What finds no road waits for the next.
+  Future<void> _sendConfirmations() async {
+    if (_disposed) return;
+    for (final MapEntry(key: peerHex, value: owed)
+        in _confirmations.takeOwed().entries) {
+      final peerPub = _resolvePeerPub(peerHex);
+      if (peerPub == null) continue;
+      final ids = owed.toList();
+      for (var i = 0; i < ids.length; i += ReadReceipt.maxIdsPerFrame) {
+        final end = min(i + ReadReceipt.maxIdsPerFrame, ids.length);
+        final batch = ids.sublist(i, end);
+        var links = 0;
+        try {
+          links = await _sendControlToPeer(
+            canonicalId: peerHex,
+            peerPub: peerPub,
+            type: InnerPayloadType.receipt,
+            innerBody: ReadReceipt(
+              status: ReceiptStatus.delivered,
+              msgIds: [for (final id in batch) _hexDecodeBytes(id)],
+            ).encode(),
+          );
+        } catch (e) {
+          DebugLog.instance.log('RECEIPT', 'confirming arrival failed: $e');
+        }
+        if (_disposed) return;
+        if (links == 0) _confirmations.giveBack(peerHex, batch);
+      }
+    }
+  }
+
+  void _cancelConfirmationTimers() {
+    _confirmTimer?.cancel();
+    _confirmTimer = null;
+    for (final wait in _confirmWaits) {
+      wait.cancel();
+    }
+    _confirmWaits.clear();
+  }
+
+  @visibleForTesting
+  Future<void> debugSendConfirmations() async {
+    _confirmTimer?.cancel();
+    _confirmTimer = null;
+    await _sendConfirmations();
+  }
+
+  @visibleForTesting
+  Future<void> debugRetryUnconfirmed() => _retryUnconfirmed();
+
+  @visibleForTesting
+  Future<void> debugOfferUnconfirmedToRelay() => _offerUnconfirmedToRelay();
+
+  @visibleForTesting
+  Future<void> debugHandOverUnconfirmed(ChatSession session) =>
+      _handOverUnconfirmed(session);
+
   /// Test seams for the queue. What a waiting frame looks like to a test:
   /// whether it is held for the relays, and when it was signed.
   @visibleForTesting
@@ -11778,6 +12231,21 @@ class MessagingService {
         _ => false,
       };
 
+  /// A receipt saying a message is on the recipient's phone, which is believed
+  /// however old it is.
+  ///
+  /// Whoever wrote may have been offline for hours by the time the answer comes,
+  /// and refusing it would leave their message at "sent" for good. Safe to
+  /// replay, unlike the rest of its type: it names messages by id, the
+  /// signature is the recipient's, and all it can do is move "sent" to
+  /// "delivered" for something that did arrive. A read receipt keeps the
+  /// window, because the time it is shown with is the time it came.
+  @visibleForTesting
+  static bool saysItArrived(InnerPayloadType type, Uint8List body) =>
+      type == InnerPayloadType.receipt &&
+      body.isNotEmpty &&
+      body[0] == ReceiptStatus.delivered.tag;
+
   /// A send time we are willing to write into the transcript.
   ///
   /// Clamped to now, never forward. [_plausibleClock] has already refused
@@ -12003,6 +12471,7 @@ class MessagingService {
     // A receipt sweep a slow link held back gets its next chance on the
     // same clock, so its cap is reached even when no text finishes.
     _offerDeferredReadReceipts();
+    unawaited(_retryUnconfirmed());
     final slow = isSlowNetwork;
     // A text queued on a slow link is offered to the relay again on this
     // clock. The outbox is otherwise carried only when a relay socket comes
@@ -13677,6 +14146,7 @@ class MessagingService {
     // …and hand over anything we've been holding for this peer while they
     // were unreachable (store-and-forward delivery).
     unawaited(_flushStoreForwardFor(session));
+    unawaited(_handOverUnconfirmed(session));
     // …and the rooms. A channel frame is addressed to nobody, so it is not in
     // the store above — without this, everything posted while this neighbour
     // was out of range is lost to them, which is what "channels do not work
@@ -13740,17 +14210,17 @@ class MessagingService {
             'store-and-forward delivery failed for ${session.peerId}: $e');
       }
       // If this was one of our own queued (outbox) messages, flip its
-      // chat-bubble status to delivered now that it's actually been handed
-      // over to the recipient.
-      if (sent) _markOutboxDelivered(bytes);
+      // chat-bubble status to sent now that it's actually been handed over;
+      // the recipient's own answer makes it delivered.
+      if (sent) _markOutboxSent(bytes);
       // Pace like the chunked-media path so we don't overrun a cheap stack.
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
   }
 
   /// Decodes a just-flushed frame to recover its envelope msgId; if it
-  /// matches a queued outbox entry, mark that message delivered.
-  void _markOutboxDelivered(Uint8List frameBytes) {
+  /// matches a queued outbox entry, mark that message sent.
+  void _markOutboxSent(Uint8List frameBytes) {
     if (_outbox.isEmpty) return;
     try {
       final frame = Frame.decode(frameBytes);
@@ -13760,19 +14230,26 @@ class MessagingService {
       final ref = _outbox.remove(key);
       if (ref == null) return;
       final messages = _ref.read(conversationsProvider);
-      messages.updateStatus(
-          ref.canonicalId, ref.messageId, MessageStatus.delivered);
+      messages.updateStatus(ref.canonicalId, ref.messageId, MessageStatus.sent);
       if (ref.chatId != ref.canonicalId) {
         messages.updateRoute(
             ref.canonicalId, ref.messageId, MessageRoute.bluetooth,
             hops: 1);
-        messages.updateStatus(
-            ref.chatId, ref.messageId, MessageStatus.delivered);
+        messages.updateStatus(ref.chatId, ref.messageId, MessageStatus.sent);
       }
       messages.updateRoute(ref.chatId, ref.messageId, MessageRoute.bluetooth,
           hops: 1);
+      _awaitConfirmation(
+        canonicalId: ref.canonicalId,
+        messageId: ref.messageId,
+        wireId: key,
+        frame: frameBytes,
+        mintedAt: ref.mintedAt,
+        route: MessageRoute.bluetooth,
+        peerHash: env.destPubkeyHash,
+      );
       DebugLog.instance.log(
-          'MESH', 'outbox delivered: ${ref.messageId} → ${ref.canonicalId}');
+          'MESH', 'outbox handed over: ${ref.messageId} → ${ref.canonicalId}');
     } catch (_) {
       // not decodable / not ours — ignore
     }
@@ -13782,6 +14259,9 @@ class MessagingService {
 
   /// Opens the encrypted relay-buffer box and repopulates [_store] from it.
   /// Stale rows (older than the cache TTL) are dropped during import.
+  static const String _waitingKey = 'unconfirmed';
+  static const String _confirmingKey = 'confirming';
+
   Future<void> _loadRelayBuffer() async {
     try {
       final box = await hiveCipherProvider
@@ -13799,6 +14279,12 @@ class MessagingService {
             'store-and-forward: restored ${_store.size} held frame(s) '
                 'across ${_store.destinationCount} dest from disk');
       }
+      _confirmations.restore(
+        waiting: (box.get(_waitingKey) ?? const <dynamic>[])
+            .whereType<Map<dynamic, dynamic>>(),
+        confirming:
+            (box.get(_confirmingKey) ?? const <dynamic>[]).whereType<String>(),
+      );
     } catch (e) {
       DebugLog.instance.log('MESH', 'relay buffer load failed: $e');
     }
@@ -13819,6 +14305,8 @@ class MessagingService {
     if (box == null) return;
     try {
       await box.put('entries', _store.exportEntries());
+      await box.put(_waitingKey, _confirmations.exportWaiting());
+      await box.put(_confirmingKey, _confirmations.exportConfirming());
     } catch (e) {
       DebugLog.instance.log('MESH', 'relay buffer persist failed: $e');
     }
@@ -14166,10 +14654,12 @@ class MessagingService {
   void clearRelayBuffer() {
     _store.clear();
     _outbox.clear();
+    _confirmations.clear();
+    _cancelConfirmationTimers();
     _relayPersistTimer?.cancel();
     _relayPersistTimer = null;
     try {
-      _relayBox?.delete('entries');
+      _relayBox?.deleteAll(['entries', _waitingKey, _confirmingKey]);
     } catch (_) {}
   }
 
@@ -14179,6 +14669,7 @@ class MessagingService {
     _radioRelay = null;
     _announcementTimer?.cancel();
     _announcementTimer = null;
+    _cancelConfirmationTimers();
     _presenceTimer?.cancel();
     _presenceTimer = null;
     _fileQueueTimer?.cancel();

@@ -638,6 +638,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatYesterday => '어제';
 
   @override
+  String get chatSent => '보냄';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return '보냄: $route';
+  }
+
+  @override
   String get chatDelivered => '전달됨';
 
   @override

@@ -378,8 +378,10 @@ class _StatusTick extends StatelessWidget {
     return Icon(
       switch (status) {
         MessageStatus.sending => Icons.schedule_rounded,
-        MessageStatus.delivered => Icons.done_rounded,
-        MessageStatus.read => Icons.done_all_rounded,
+        MessageStatus.sent => Icons.done_rounded,
+        MessageStatus.delivered ||
+        MessageStatus.read =>
+          Icons.done_all_rounded,
         MessageStatus.failed => Icons.error_outline_rounded,
       },
       size: _markSize,

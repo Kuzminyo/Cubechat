@@ -283,6 +283,8 @@
   "chatSend": "보내기",
   "chatToday": "오늘",
   "chatYesterday": "어제",
+  "chatSent": "보냄",
+  "chatRouteSentVia": "보냄: {route}",
   "chatDelivered": "전달됨",
   "chatRead": "읽음",
   "chatSending": "보내는 중",

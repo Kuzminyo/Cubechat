@@ -1523,6 +1523,9 @@ final callControllerProvider = ChangeNotifierProvider<CallController>((ref) {
             text: text,
             sentAt: DateTime.now(),
             isMine: outcome.outgoing,
+            // Written by each phone for itself, so there is nobody to confirm
+            // it: the one tick it has always had.
+            status: MessageStatus.sent,
           ));
     },
   );

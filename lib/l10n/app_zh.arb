@@ -283,6 +283,8 @@
   "chatSend": "发送",
   "chatToday": "今天",
   "chatYesterday": "昨天",
+  "chatSent": "已发送",
+  "chatRouteSentVia": "发送方式：{route}",
   "chatDelivered": "已送达",
   "chatRead": "已读",
   "chatSending": "发送中",

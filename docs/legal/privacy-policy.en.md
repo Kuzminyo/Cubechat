@@ -1,6 +1,6 @@
 # Cubechat Privacy Policy
 
-**Last updated: 4 November 2026**
+**Last updated: 30 December 2026**
 
 Cubechat is a peer-to-peer messenger. Messages travel directly between phones
 over Bluetooth Low Energy, and optionally through public relays that carry them
@@ -89,9 +89,16 @@ that encrypted traffic is occurring. They cannot read it.
 
 ### 4.2 Over Nostr relays (on by default, and you can switch it off)
 
-When **Internet fallback** is on, a message the mesh could not deliver is
-published to public Nostr relays, which forward it to the recipient. The relay
-receives the message already sealed and signed; it cannot decrypt it.
+When **Internet fallback** is on, a message the mesh could not deliver, or that
+the recipient's phone has not confirmed, is published to public Nostr relays,
+which forward it to the recipient. The relay receives the message already sealed
+and signed; it cannot decrypt it.
+
+**Your phone confirms that a message arrived.** When a private message reaches
+you, your phone sends its author a short encrypted note saying so, over Bluetooth
+or through the relays. It says nothing about whether you read it: read receipts
+are separate, and switching them off does not switch this off. A stranger whose
+first message you have not accepted gets no such note. We never receive it.
 
 **A relay does learn metadata, and this is the most important disclosure in
 this policy:** it can see which two Nostr public keys exchanged a frame, when,

@@ -9,12 +9,16 @@
 /// **Only for the chunks of a file, and only from the phone that sends it.** A
 /// lost file chunk is noticed: the receiver asks again (`_checkStalledMedia`),
 /// and that request is a flooded, signed frame that brings the new road with
-/// it. Nothing else is asked for again. A text, a photo or a voice note counts
-/// as delivered the moment a neighbour took it, and no acknowledgement comes
-/// back across the mesh, so a road that has since closed would lose it behind a
-/// tick that says "delivered". The phones in between flood every private frame,
-/// because they cannot tell a file from a photo. Build 1230 went by size and
-/// had them all take the road (reverted 2026-12-28).
+/// it. A lost photo or voice note is not asked for again. A text is sent again
+/// when its recipient does not confirm it (`delivery_confirmations.dart`), but
+/// only to contacts on a build that confirms, and the first of those tries is
+/// half a minute later; a flood costs one small frame. The phones in between
+/// flood every private frame, because they cannot tell a file from a photo.
+/// Build 1230 went by size and had them all take the road (reverted
+/// 2026-12-28).
+///
+/// A road also says whether a text sent into the mesh has a fair chance: with
+/// none, the internet is asked at the same time (`_awaitConfirmation`).
 ///
 /// **A road is learned from proof, not from an envelope.** The routing id is a
 /// plain field anybody in range can write, and an envelope does not say when it

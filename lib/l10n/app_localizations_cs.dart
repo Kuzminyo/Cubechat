@@ -655,6 +655,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get chatYesterday => 'Včera';
 
   @override
+  String get chatSent => 'Odesláno';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'Odesláno: $route';
+  }
+
+  @override
   String get chatDelivered => 'Doručeno';
 
   @override

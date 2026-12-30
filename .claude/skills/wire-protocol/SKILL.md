@@ -199,6 +199,28 @@ a "delivered" tick. Only a file's lost chunks are asked for again, and a relay
 cannot see what it carries. The cipher tag does not say either: 0x04 is a photo,
 a voice note or a file, and a chunk for a contact with no prekey is 0x01.
 
+## Sent, then delivered
+
+A link or a relay taking a frame makes a message `MessageStatus.sent`. Only the
+recipient's receipt with status 0x01 makes it `delivered`
+(`delivery_confirmations.dart`, since 2026-12-30). **Never write `delivered` on a
+message of ours from the sending side.** That was the fault this replaced: any
+neighbour's phone counted, and the text was then neither queued nor offered to
+the internet.
+
+- The byte is as old as the receipt. Earlier builds decode it and do nothing, and
+  never send it, so `confirms(contact)` is false until a contact has answered
+  once. Without it, silence means nothing: no doorbell, no second flood.
+- A text's retry keeps its msgId and is signed again past 45 minutes
+  (`sendText(resendOf:)`). Phones drop a repeated (origin, msgId) for an hour, so
+  another flood before that reaches only those who have not had it.
+- The recipient drops a repeat *before* opening it. `heardAgain` is what makes it
+  answer again; remove it and a lost answer is lost for good.
+- An 0x01 receipt is accepted past the replay window (`saysItArrived`), because
+  the author may have been offline for hours. An 0x02 is not.
+- Texts one to one only. Media has no retry of its own yet, and a room no second
+  tick.
+
 ## Media chunking
 
 Chunks are sized for the fragmenter, not for one BLE write. Matching a chunk to

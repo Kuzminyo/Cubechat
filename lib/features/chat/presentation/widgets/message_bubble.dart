@@ -1543,9 +1543,11 @@ class _MessageBubbleState extends ConsumerState<MessageBubble>
         // The mark beside the time, said in words.
         if (routeBadgeFor(m) case final badge?)
           Text(
-            m.isMine
-                ? t.chatRouteDeliveredVia(messageRouteText(t, badge))
-                : t.chatRouteReceivedVia(messageRouteText(t, badge)),
+            !m.isMine
+                ? t.chatRouteReceivedVia(messageRouteText(t, badge))
+                : m.status == MessageStatus.sent
+                    ? t.chatRouteSentVia(messageRouteText(t, badge))
+                    : t.chatRouteDeliveredVia(messageRouteText(t, badge)),
             style: TextStyle(color: AppColors.textOnGlassDim, fontSize: 12),
           ),
         if (readAt != null)
@@ -4855,8 +4857,12 @@ class _BubbleMetaState extends State<_BubbleMeta>
       switch (message.status) {
         MessageStatus.sending =>
           queued ? Icons.cloud_off_rounded : Icons.schedule_rounded,
-        MessageStatus.delivered => Icons.done_rounded,
-        MessageStatus.read => Icons.done_all_rounded,
+        // One tick is all this phone can vouch for. The second is the
+        // recipient's phone saying it has the message.
+        MessageStatus.sent => Icons.done_rounded,
+        MessageStatus.delivered ||
+        MessageStatus.read =>
+          Icons.done_all_rounded,
         MessageStatus.failed => Icons.error_outline_rounded,
       },
       size: 12,
@@ -4878,6 +4884,7 @@ class _BubbleMetaState extends State<_BubbleMeta>
       switch (message.status) {
         MessageStatus.sending =>
           queued ? t.chatWaitingForConnection : t.chatSending,
+        MessageStatus.sent => t.chatSent,
         MessageStatus.delivered => t.chatDelivered,
         MessageStatus.read => t.chatRead,
         MessageStatus.failed => '!',

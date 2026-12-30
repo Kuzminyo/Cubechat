@@ -655,6 +655,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get chatYesterday => 'Dün';
 
   @override
+  String get chatSent => 'Gönderildi';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'Gönderildi: $route';
+  }
+
+  @override
   String get chatDelivered => 'İletildi';
 
   @override

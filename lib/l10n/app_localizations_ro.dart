@@ -656,6 +656,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get chatYesterday => 'Ieri';
 
   @override
+  String get chatSent => 'Trimis';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'Trimis: $route';
+  }
+
+  @override
   String get chatDelivered => 'Livrat';
 
   @override

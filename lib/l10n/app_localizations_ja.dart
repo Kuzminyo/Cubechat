@@ -637,6 +637,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatYesterday => '昨日';
 
   @override
+  String get chatSent => '送信済み';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return '送信経路：$route';
+  }
+
+  @override
   String get chatDelivered => '配信済み';
 
   @override

@@ -116,7 +116,7 @@ void main() {
 
   testWidgets('the tick still pops when it changes, then rejoins the line',
       (tester) async {
-    await _pump(tester, _ours(MessageStatus.delivered));
+    await _pump(tester, _ours(MessageStatus.sent));
     final before = tester.getRect(bubbleClock('10:11'));
     expect(_drawn(tester, Icons.done_rounded), 1);
 
@@ -140,6 +140,27 @@ void main() {
     final after = tester.getRect(bubbleClock('10:11'));
     expect(after.size, before.size,
         reason: 'one glyph for another: the line does not change size');
+  });
+
+  testWidgets('one tick is sent, two are the recipient saying it arrived',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    for (final (status, icon) in [
+      (MessageStatus.sent, Icons.done_rounded),
+      (MessageStatus.delivered, Icons.done_all_rounded),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _ours(status));
+      expect(_drawn(tester, icon), 1, reason: status.name);
+      final t = AppLocalizations.of(tester.element(find.byType(MessageBubble)));
+      expect(
+        tester.getSemantics(bubbleClock('10:11')).label,
+        contains(
+          status == MessageStatus.sent ? t.chatSent : t.chatDelivered,
+        ),
+      );
+    }
+    semantics.dispose();
   });
 
   // The row of widgets 1199 drew was kept beside the paragraph for the phone's

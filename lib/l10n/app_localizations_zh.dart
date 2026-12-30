@@ -630,6 +630,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatYesterday => '昨天';
 
   @override
+  String get chatSent => '已发送';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return '发送方式：$route';
+  }
+
+  @override
   String get chatDelivered => '已送达';
 
   @override

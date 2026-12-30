@@ -342,6 +342,16 @@
   "chatSend": "Send",
   "chatToday": "Today",
   "chatYesterday": "Yesterday",
+  "chatSent": "Sent",
+  "@chatSent": {
+    "description": "One tick: the message left this phone, and the recipient's phone has not said it arrived."
+  },
+  "chatRouteSentVia": "Sent: {route}",
+  "@chatRouteSentVia": {
+    "placeholders": {
+      "route": {"type": "String"}
+    }
+  },
   "chatDelivered": "Delivered",
   "chatRead": "Read",
   "chatSending": "Sending",

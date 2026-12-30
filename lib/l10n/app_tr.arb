@@ -283,6 +283,8 @@
   "chatSend": "Gönder",
   "chatToday": "Bugün",
   "chatYesterday": "Dün",
+  "chatSent": "Gönderildi",
+  "chatRouteSentVia": "Gönderildi: {route}",
   "chatDelivered": "İletildi",
   "chatRead": "Okundu",
   "chatSending": "Gönderiliyor",

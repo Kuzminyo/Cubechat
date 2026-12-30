@@ -1355,10 +1355,12 @@ class MediaManifest {
   }
 }
 
-/// Delivery state a [ReadReceipt] can acknowledge. Only [read] is emitted
-/// today — plain delivery is already tracked at the BLE-write layer — but the
-/// status byte keeps the format open for a future `delivered` receipt without
-/// a wire break.
+/// Delivery state a [ReadReceipt] can acknowledge.
+///
+/// [delivered] says "this message is on my phone", one to one only, and is sent
+/// since 2026-12-30 whatever the read-receipt switch says. Builds before that
+/// decode it and do nothing, and never send one — see
+/// `delivery_confirmations.dart`.
 enum ReceiptStatus {
   delivered(0x01),
   read(0x02);

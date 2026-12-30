@@ -654,6 +654,14 @@ class AppLocalizationsKa extends AppLocalizations {
   String get chatYesterday => 'გუშინ';
 
   @override
+  String get chatSent => 'გაგზავნილია';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'გაგზავნილია: $route';
+  }
+
+  @override
   String get chatDelivered => 'მიწოდებულია';
 
   @override

@@ -175,7 +175,7 @@ change to what leaves the phone.
 
 | Server | Run by | Used for | What it sees |
 |---|---|---|---|
-| Public Nostr relays (list editable in the app) | third parties | internet fallback for messages the mesh could not deliver | ciphertext; which two Nostr keys, when, how large |
+| Public Nostr relays (list editable in the app) | third parties | internet fallback for messages the mesh could not deliver or the recipient has not confirmed | ciphertext; which two Nostr keys, when, how large |
 | `relay.cubechat.tech` ([`relay/`](relay/README.md), strfry) | us | the meeting point every build listens on; the media lane (`/media`); the walkie-talkie over the internet; the public area chat (`/area`) | the same as a public relay — area chat in the clear, by design; IP addresses in memory only |
 | `push.cubechat.tech` ([`push/`](push/README.md)) | us | APNs/FCM wake-ups with a fixed banner; short-lived TURN logins and the call relay; reports; the signed ban list | npub → device token, and that an npub got mail; call IPs and durations, never audio or video; report contents |
 | `id.cubechat.tech` | us | Cube ID @names, and an optional recovery e-mail (sent through Resend) | the name and the public contact card it points at |
@@ -604,8 +604,32 @@ tell a file from anything else. Nothing is announced and no byte changes. A road
 is learned only from a message this phone could open, signed by the key it holds
 for that contact, and is as old as the time in that signature, so neither a
 borrowed routing id nor mail somebody carried for an hour can teach one. Only
-files go this way: their lost chunks are asked for again, while a text, a photo
-or a voice note lost on a closed road would stay behind a "delivered" tick.
+files go this way: their lost chunks are asked for again, while a photo or a
+voice note lost on a closed road would not be.
+
+**"Delivered" is the recipient's word.** One tick means the message left this
+phone: a neighbour or a relay took it. Two mean the phone it was written to said
+it has it, and two tinted ones that it was read. Until 2026-12-30 any phone
+nearby taking a text made it "delivered", the internet was not tried, and nothing
+sent it again. The answer is a receipt with status 0x01, a byte every build
+already knew and ignored, and it is not tied to the read-receipt switch. A
+stranger whose first message is still waiting for an answer gets none.
+
+A text to one person is kept until that answer comes (`delivery_confirmations.dart`):
+
+- With nothing heard from them through the mesh in the last five minutes, it goes
+  to the relays at the same time as to the phones nearby. Otherwise the relays
+  get it after 8 seconds of silence.
+- When a relay comes up, or the recipient or another phone comes into range, it is
+  handed over. To a phone in between it is given once.
+- With links up it floods once more after about 25 seconds, and then hourly for a
+  day, signed again each time under the same id. After a week it is let go and
+  stays at one tick.
+
+Contacts on an older build never answer, so their messages stay at one tick until
+read, and only the relay and their own Bluetooth link are tried again for them.
+Photos, voice notes and files get the second tick but not the retries. A room has
+no second tick: who has read a post is listed on it.
 
 **Media chunks are sized for the fragmenter, not for one write.** Matching a
 chunk to the link's MTU is the obvious thing and it was badly wrong: every chunk

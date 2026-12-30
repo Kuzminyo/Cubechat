@@ -283,6 +283,8 @@
   "chatSend": "Odeslat",
   "chatToday": "Dnes",
   "chatYesterday": "Včera",
+  "chatSent": "Odesláno",
+  "chatRouteSentVia": "Odesláno: {route}",
   "chatDelivered": "Doručeno",
   "chatRead": "Přečteno",
   "chatSending": "Odesílání",

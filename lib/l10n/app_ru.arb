@@ -283,6 +283,8 @@
   "chatSend": "Отправить",
   "chatToday": "Сегодня",
   "chatYesterday": "Вчера",
+  "chatSent": "Отправлено",
+  "chatRouteSentVia": "Отправлено: {route}",
   "chatDelivered": "Доставлено",
   "chatRead": "Прочитано",
   "chatSending": "Отправляется",

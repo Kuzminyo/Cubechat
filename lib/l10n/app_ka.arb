@@ -283,6 +283,8 @@
   "chatSend": "გაგზავნა",
   "chatToday": "დღეს",
   "chatYesterday": "გუშინ",
+  "chatSent": "გაგზავნილია",
+  "chatRouteSentVia": "გაგზავნილია: {route}",
   "chatDelivered": "მიწოდებულია",
   "chatRead": "წაკითხულია",
   "chatSending": "იგზავნება",

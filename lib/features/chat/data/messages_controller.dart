@@ -449,12 +449,41 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
     if (current == null) return;
     final idx = current.indexWhere((m) => m.id == msgId);
     if (idx == -1) return;
+    // The recipient can answer before the send that asked has finished
+    // reporting itself, over a second road or on a fast link. What they said
+    // stands.
+    if (status == MessageStatus.sent && _confirmed(current[idx])) return;
     final list = [...current]..[idx] = current[idx].copyWith(status: status);
     state = {...state, peerId: list};
     _persist(peerId, list);
   }
 
-  /// A whole batch of deliveries, in one state write.
+  static bool _confirmed(Message m) =>
+      m.status == MessageStatus.delivered || m.status == MessageStatus.read;
+
+  /// The peer's phone says these of ours arrived. How many it moved.
+  ///
+  /// From any earlier state, [MessageStatus.failed] included: a copy that got
+  /// through is the last word on whether it did. Never back from
+  /// [MessageStatus.read].
+  int markArrived(String peerId, Set<String> wireIds) {
+    final current = state[peerId];
+    if (current == null || wireIds.isEmpty) return 0;
+    var changed = 0;
+    final list = [...current];
+    for (var i = 0; i < list.length; i++) {
+      final m = list[i];
+      if (!m.isMine || !wireIds.contains(m.wireId) || _confirmed(m)) continue;
+      list[i] = m.copyWith(status: MessageStatus.delivered);
+      changed++;
+    }
+    if (changed == 0) return 0;
+    state = {...state, peerId: list};
+    _persist(peerId, list);
+    return changed;
+  }
+
+  /// A whole batch of sends, in one state write.
   ///
   /// The outbox flush walks a queue of held messages and reports each one as it
   /// lands. Reporting them one at a time means one notification per message,
@@ -466,9 +495,11 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
   /// Only the last one is visible anyway: a row shows the newest message's
   /// state, so nine of those ten rebuilds painted something nobody saw.
   ///
-  /// [byChat] is chat id to the message ids delivered in it. One write per
-  /// chat, one notification for the lot.
-  void markDeliveredBatch(
+  /// [byChat] is chat id to the message ids that left in it. One write per
+  /// chat, one notification for the lot. Whatever the recipient has already
+  /// answered for keeps that answer.
+  @override
+  void markSentBatch(
     Map<String, Set<String>> byChat,
     MessageRoute route,
   ) {
@@ -483,12 +514,13 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
         final idx = current.indexWhere((m) => m.id == msgId);
         if (idx == -1) continue;
         final was = (list ?? current)[idx];
-        if (was.status == MessageStatus.delivered && was.route == route) {
+        if (_confirmed(was) ||
+            (was.status == MessageStatus.sent && was.route == route)) {
           continue;
         }
         list ??= [...current];
         list[idx] = was.copyWith(
-          status: MessageStatus.delivered,
+          status: MessageStatus.sent,
           route: route,
         );
       }
@@ -1328,6 +1360,9 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
         'sentAtIso': m.sentAt.toIso8601String(),
         'isMine': m.isMine,
         'status': m.status.name,
+        // Tells the recipient's word from the "delivered" older builds wrote
+        // for a message a neighbour took — see [_decode].
+        if (m.isMine && m.status == MessageStatus.delivered) 'confirmed': true,
         'kind': m.kind.name,
         if (m.imagePath != null) 'imagePath': m.imagePath,
         if (m.imageMime != null) 'imageMime': m.imageMime,
@@ -1379,10 +1414,18 @@ class MessagesController extends Notifier<Map<String, List<Message>>>
 
   static Message _decode(Map<String, dynamic> m) {
     final statusName = m['status'] as String? ?? 'delivered';
-    final status = MessageStatus.values.firstWhere(
+    var status = MessageStatus.values.firstWhere(
       (s) => s.name == statusName,
       orElse: () => MessageStatus.delivered,
     );
+    // Until 2026-12-30 "delivered" on ours meant that some phone nearby, or a
+    // relay, had taken it. History written then says no more than "sent", and
+    // showing it as confirmed would be the very claim this replaced.
+    if (status == MessageStatus.delivered &&
+        (m['isMine'] as bool? ?? false) &&
+        m['confirmed'] != true) {
+      status = MessageStatus.sent;
+    }
     final kindName = m['kind'] as String? ?? 'text';
     final kind = MessageKind.values.firstWhere(
       (k) => k.name == kindName,

@@ -661,6 +661,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get chatYesterday => 'Wczoraj';
 
   @override
+  String get chatSent => 'Wysłano';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'Wysłano: $route';
+  }
+
+  @override
   String get chatDelivered => 'Dostarczono';
 
   @override

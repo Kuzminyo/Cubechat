@@ -283,6 +283,8 @@
   "chatSend": "भेजें",
   "chatToday": "आज",
   "chatYesterday": "कल",
+  "chatSent": "भेजा गया",
+  "chatRouteSentVia": "भेजा गया: {route}",
   "chatDelivered": "डिलीवर हुआ",
   "chatRead": "पढ़ा गया",
   "chatSending": "भेजा जा रहा है",

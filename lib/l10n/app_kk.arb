@@ -283,6 +283,8 @@
   "chatSend": "Жіберу",
   "chatToday": "Бүгін",
   "chatYesterday": "Кеше",
+  "chatSent": "Жіберілді",
+  "chatRouteSentVia": "Жіберілді: {route}",
   "chatDelivered": "Жеткізілді",
   "chatRead": "Оқылды",
   "chatSending": "Жіберілуде",

@@ -11,10 +11,12 @@ import '../../../core/models/message.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../../core/radio_spike.dart';
 import '../../../core/transport/chat_session_manager.dart';
+import '../../../core/transport/delivery_confirmations.dart';
 import '../../../core/transport/envelope.dart';
 import '../../../core/transport/inbound/inbound.dart';
 import '../../../core/transport/inbound/incoming_messages.dart';
 import '../../../core/transport/inner_payload.dart';
+import '../../../core/transport/ports/moderation.dart';
 import '../../../core/transport/shared_location.dart';
 import '../../../core/util/app_lifecycle.dart';
 import '../../../core/util/debug_log.dart';
@@ -109,7 +111,9 @@ class ChatIncomingMessages implements IncomingMessages {
         forwardedFromId: held.authorId,
       );
     }
-    if (!messages.append(pubkeyHex, message)) {
+    final isNew = messages.append(pubkeyHex, message);
+    _confirm(pubkeyHex, message, isNew: isNew);
+    if (!isNew) {
       // Unless it is the file we asked to have again: same id, same bubble, and
       // the whole point is the new path underneath it.
       final path = message.filePath;
@@ -151,6 +155,31 @@ class ChatIncomingMessages implements IncomingMessages {
     DebugLog.instance.log('NOISE', 'appended to canonical=$pubkeyHex');
 
     _notifyIncoming(canonicalId: pubkeyHex, message: message);
+  }
+
+  /// How long after it was written a copy of a message we already have is still
+  /// somebody asking whether it arrived. A sender signs a text again every
+  /// hour, so a real question is never older; a relay's backlog, handed to us
+  /// again after a restart, is days old and nobody is waiting on it.
+  static const Duration _questionIsFresh = Duration(hours: 2);
+
+  /// Tell the sender this message is on our phone.
+  ///
+  /// Apart from the read-receipt switch: that one hides what somebody has
+  /// looked at, and this says nothing about anybody looking. But a stranger
+  /// whose request has not been answered hears nothing at all — otherwise
+  /// writing to a key would be a way to learn that a phone is behind it.
+  void _confirm(String pubkeyHex, Message message, {required bool isNew}) {
+    final wireId = message.wireId;
+    if (wireId == null || message.isMine) return;
+    // A receipt names messages by their 16 bytes and has room for no others.
+    if (wireId.length != ReadReceipt.idLen * 2) return;
+    if (!isNew &&
+        DateTime.now().difference(message.sentAt) > _questionIsFresh) {
+      return;
+    }
+    if (_ref.read(messageRequestBookProvider).isPending(pubkeyHex)) return;
+    _ref.read(deliveryConfirmationsProvider).owe(pubkeyHex, wireId);
   }
 
   /// Raise a system notification for an inbound message — but only when the
@@ -461,7 +490,8 @@ class ChatInbound implements InboundModule {
         .file(ctx.senderPub, fallbackPeerId: peerId, message: message);
   }
 
-  /// A read receipt from a peer flips our matching outgoing messages to read.
+  /// A receipt from a peer moves our matching outgoing messages: to delivered
+  /// when it says they arrived, to read when it says they were seen.
   ///
   /// The local privacy switch controls what this device sends. If the peer
   /// chooses to send a receipt, applying it only updates ticks on our own
@@ -475,10 +505,23 @@ class ChatInbound implements InboundModule {
       DebugLog.instance.log('RECEIPT', 'drop receipt from $peerId: $e');
       return;
     }
-    if (r.status != ReceiptStatus.read) return;
     final ids = r.msgIds.map(TransportEnvelope.hashHex).toSet();
     final messages = _ref.read(messagesControllerProvider.notifier);
     final canonical = ctx.canonicalId;
+    final delivered = r.status == ReceiptStatus.delivered;
+    // Before the ticks: whatever was still going to be sent again is not.
+    _ref
+        .read(deliveryConfirmationsProvider)
+        .arrived(canonical, ids, delivered: delivered);
+    if (delivered) {
+      var moved = messages.markArrived(canonical, ids);
+      if (canonical != peerId) moved += messages.markArrived(peerId, ids);
+      DebugLog.instance.log(
+        'RECEIPT',
+        'arrived at ${_short(canonical)}: ${ids.length} id(s), $moved marked',
+      );
+      return;
+    }
     var outcome = messages.markRead(canonical, ids);
     if (canonical != peerId) outcome += messages.markRead(peerId, ids);
     // Said out loud, because "the tick never turns blue" has no other evidence

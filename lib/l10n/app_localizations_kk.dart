@@ -655,6 +655,14 @@ class AppLocalizationsKk extends AppLocalizations {
   String get chatYesterday => 'Кеше';
 
   @override
+  String get chatSent => 'Жіберілді';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'Жіберілді: $route';
+  }
+
+  @override
   String get chatDelivered => 'Жеткізілді';
 
   @override

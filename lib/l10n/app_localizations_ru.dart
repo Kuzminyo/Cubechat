@@ -660,6 +660,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatYesterday => 'Вчера';
 
   @override
+  String get chatSent => 'Отправлено';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'Отправлено: $route';
+  }
+
+  @override
   String get chatDelivered => 'Доставлено';
 
   @override

@@ -359,9 +359,9 @@ class DeviceSync {
         sentAt: sentAt,
         isMine: true,
         // Sent by the other device; whether it arrived is that device's to
-        // know. Delivered is the honest floor: the contact's read receipt,
-        // which reaches every device of ours, moves it on.
-        status: MessageStatus.delivered,
+        // know. Sent is the honest floor: the contact's receipts, which reach
+        // every device of ours, move it on.
+        status: MessageStatus.sent,
         wireId: TransportEnvelope.hashHex(msgId),
         replyToWireId: replyTo,
       );

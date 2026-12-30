@@ -652,6 +652,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get chatYesterday => 'कल';
 
   @override
+  String get chatSent => 'भेजा गया';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'भेजा गया: $route';
+  }
+
+  @override
   String get chatDelivered => 'डिलीवर हुआ';
 
   @override

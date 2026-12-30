@@ -655,6 +655,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatYesterday => 'أمس';
 
   @override
+  String get chatSent => 'أُرسلت';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'أُرسلت: $route';
+  }
+
+  @override
   String get chatDelivered => 'تم التسليم';
 
   @override

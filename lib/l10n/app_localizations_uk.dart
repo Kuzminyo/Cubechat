@@ -656,6 +656,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chatYesterday => 'Учора';
 
   @override
+  String get chatSent => 'Надіслано';
+
+  @override
+  String chatRouteSentVia(String route) {
+    return 'Надіслано: $route';
+  }
+
+  @override
   String get chatDelivered => 'Доставлено';
 
   @override

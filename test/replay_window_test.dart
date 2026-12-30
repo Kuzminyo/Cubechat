@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cubechat/core/transport/inner_payload.dart';
 import 'package:cubechat/core/transport/messaging_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +65,28 @@ void main() {
           reason: '${type.name} keeps the hard window',
         );
       }
+    });
+
+    test('except a receipt that says a message arrived', () {
+      // Its reader may have been offline for hours, and it can only move
+      // "sent" to "delivered" for something that did arrive.
+      Uint8List receipt(ReceiptStatus status) =>
+          ReadReceipt(status: status, msgIds: [Uint8List(16)]).encode();
+      bool arrived(InnerPayloadType type, Uint8List body) =>
+          MessagingService.saysItArrived(type, body);
+      expect(
+        arrived(InnerPayloadType.receipt, receipt(ReceiptStatus.delivered)),
+        isTrue,
+      );
+      expect(
+        arrived(InnerPayloadType.receipt, receipt(ReceiptStatus.read)),
+        isFalse,
+      );
+      expect(arrived(InnerPayloadType.receipt, Uint8List(0)), isFalse);
+      expect(
+        arrived(InnerPayloadType.reaction, receipt(ReceiptStatus.delivered)),
+        isFalse,
+      );
     });
 
     test('nothing that changes a setting or a room', () {

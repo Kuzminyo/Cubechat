@@ -283,6 +283,8 @@
   "chatSend": "Senden",
   "chatToday": "Heute",
   "chatYesterday": "Gestern",
+  "chatSent": "Gesendet",
+  "chatRouteSentVia": "Gesendet: {route}",
   "chatDelivered": "Zugestellt",
   "chatRead": "Gelesen",
   "chatSending": "Wird gesendet",

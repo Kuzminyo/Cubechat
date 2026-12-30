@@ -250,7 +250,11 @@ void main() {
       expect(filed, hasLength(1), reason: 'a repeat is the same wireId');
       expect(filed.single.isMine, isTrue);
       expect(filed.single.wireId, TransportEnvelope.hashHex(_id(7)));
-      expect(filed.single.status, MessageStatus.delivered);
+      expect(
+        filed.single.status,
+        MessageStatus.sent,
+        reason: 'only the contact can say it arrived',
+      );
     });
 
     test('a reply keeps what it quotes', () async {

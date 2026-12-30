@@ -276,6 +276,8 @@
     "chatSend":  "Надіслати",
     "chatToday":  "Сьогодні",
     "chatYesterday":  "Учора",
+    "chatSent":  "Надіслано",
+    "chatRouteSentVia":  "Надіслано: {route}",
     "chatDelivered":  "Доставлено",
     "chatRead":  "Прочитано",
     "chatSending":  "Надсилається",
