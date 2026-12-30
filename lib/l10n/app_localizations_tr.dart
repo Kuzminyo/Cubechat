@@ -935,7 +935,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'Gönderileri artık burada kabul edilmez. Adı bilerek yeniden katılmasını hiçbir şey engellemez — tek üyelik ortak anahtardır.';
+      'Kanalın anahtarı yenilenir, bu yüzden yeni gönderileri okuyamaz. Daha önce aldıkları telefonunda kalır.';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'Yeni anahtarı almayan üyeler: $count. Kişilerinizde değiller, onları yeniden davet edin.';
+  }
+
+  @override
+  String get torTitle => 'Tor üzerinden';
+
+  @override
+  String get torSubtitle =>
+      'IP adresinizi aktarıcılardan ve sunucumuzdan gizler';
+
+  @override
+  String get torExplainer =>
+      'Aktarıcılar sizin adresiniz yerine bir Tor adresi görür ve gönderme, okumadan ayrı bir bağlantı kullanır. Daha yavaştır. Aramalar, haritalar ile Apple ve Google anlık bildirimleri Tor\'dan geçmez. Tor bağlı değilken internete doğrudan hiçbir şey gitmez.';
+
+  @override
+  String torStarting(int percent) {
+    return 'Tor\'a bağlanılıyor: %$percent';
+  }
+
+  @override
+  String get torReady => 'Tor üzerinden bağlı';
+
+  @override
+  String get torFailed =>
+      'Tor başlatılamadı. Mesajlar bekler veya Bluetooth ile gider.';
 
   @override
   String get channelMuteMember => 'Sustur…';

@@ -18,6 +18,11 @@ class Channel {
     this.viaInvite = false,
     this.adminOnly = false,
     this.shareHistory = false,
+    this.keyEpoch = 0,
+    this.keyRecord,
+    this.oldKeys = const [],
+    this.keyOwedTo = const {},
+    this.invited = const {},
   });
 
   /// Human channel id, including the leading `#` (e.g. `#general`). Also used
@@ -71,6 +76,79 @@ class Channel {
   /// offer lands on nothing, because the posts carry the ids they originally
   /// travelled under.
   final bool shareHistory;
+
+  /// How many times the key has been changed since the room was made; 0 is the
+  /// key its name and password give. See `core/transport/room_key_change.dart`.
+  final int keyEpoch;
+
+  /// The signed record that brought [key], as it travels, for handing on to
+  /// members who missed it. Null at [keyEpoch] 0.
+  final Uint8List? keyRecord;
+
+  /// The keys before this one, newest first. Kept for reading what members who
+  /// have not heard of the change still send, never for sending.
+  final List<OldRoomKey> oldKeys;
+
+  /// Members this phone sent [key] to and has not yet heard use it.
+  final Set<String> keyOwedTo;
+
+  /// People this phone invited. The roster is learned from what members say,
+  /// so somebody who only reads is not in it — and would be left behind by a
+  /// change of key.
+  final Set<String> invited;
+
+  Channel copyWith({
+    bool? hasPassword,
+    Uint8List? key,
+    Uint8List? tag,
+    bool? viaInvite,
+    bool? adminOnly,
+    bool? shareHistory,
+    int? keyEpoch,
+    Uint8List? keyRecord,
+    List<OldRoomKey>? oldKeys,
+    Set<String>? keyOwedTo,
+    Set<String>? invited,
+  }) =>
+      Channel(
+        name: name,
+        hasPassword: hasPassword ?? this.hasPassword,
+        key: key ?? this.key,
+        tag: tag ?? this.tag,
+        joinedAt: joinedAt,
+        viaInvite: viaInvite ?? this.viaInvite,
+        adminOnly: adminOnly ?? this.adminOnly,
+        shareHistory: shareHistory ?? this.shareHistory,
+        keyEpoch: keyEpoch ?? this.keyEpoch,
+        keyRecord: keyRecord ?? this.keyRecord,
+        oldKeys: oldKeys ?? this.oldKeys,
+        keyOwedTo: keyOwedTo ?? this.keyOwedTo,
+        invited: invited ?? this.invited,
+      );
+}
+
+/// A key a room no longer uses, and when it stopped.
+@immutable
+class OldRoomKey {
+  const OldRoomKey({
+    required this.key,
+    required this.tag,
+    required this.retiredAt,
+  });
+
+  final Uint8List key;
+  final Uint8List tag;
+  final DateTime retiredAt;
+
+  /// How long frames under it are still opened: as long as a relay may hold
+  /// one (`PeerId.maxMailAge`).
+  static const Duration readableFor = Duration(days: 15);
+
+  /// Kept past that only to recognise the room's first key when somebody types
+  /// its name and password again.
+  static const int kept = 8;
+
+  bool readableAt(DateTime now) => now.difference(retiredAt) <= readableFor;
 }
 
 /// What a channel's discussion room is called.

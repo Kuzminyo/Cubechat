@@ -25,6 +25,11 @@ flutter_ios_podfile_setup
 target 'Runner' do
   use_frameworks!
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  # C tor for "Through Tor" (CubechatTorPlugin.swift). Pinned exactly: the pod
+  # downloads a prebuilt tor and checks it against the hash in this version's
+  # podspec, so a new version is a new binary and is taken on purpose. The
+  # Android half is `tor-android` in android/app/build.gradle.kts.
+  pod 'Tor', '409.15.1'
   target 'RunnerTests' do
     inherit! :search_paths
   end

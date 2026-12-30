@@ -28,6 +28,8 @@ import UserNotifications
   private var radioAudioPlugin: CubechatRadioAudioPlugin?
   /// Where the home-screen widget's map and labels are left for it.
   private var homeWidgetPlugin: CubechatHomeWidgetPlugin?
+  /// Owns the tor inside the app, while "Through Tor" is on.
+  private var torPlugin: CubechatTorPlugin?
 
   /// Channel the background window is driven over. Must match
   /// `IosBackgroundRefresh` on the Dart side.
@@ -176,6 +178,7 @@ import UserNotifications
       pushPlugin = CubechatPushPlugin(messenger: messenger)
       radioAudioPlugin = CubechatRadioAudioPlugin(messenger: messenger)
       homeWidgetPlugin = CubechatHomeWidgetPlugin(messenger: messenger)
+      torPlugin = CubechatTorPlugin(messenger: messenger)
       // Stage-0 radio probe: PushToTalk from a Bluetooth message
       // (Diagnostics -> radio probe). Kept in main at the owner's request.
       if #available(iOS 16.0, *) {

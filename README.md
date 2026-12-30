@@ -258,7 +258,7 @@ Noise/X3DH/Nostr-event framing is implemented in-repo and pinned to test vectors
 | **X3DH** | Per-message forward secrecy for multi-hop / async delivery | X25519 signed prekeys + ephemeral keys |
 | **SealedBox** | Anonymous encryption to a peer we can't hold a session with (relays forward without decrypting) | libsodium-style `crypto_box_seal` |
 | **SignedPayload** | Proves message authorship end-to-end | Ed25519 over a route-bound context (origin ‖ dest ‖ msgId ‖ timestamp) |
-| **Channel crypto** | Shared-key group rooms | key = BLAKE2s(name ‖ password); ChaCha20-Poly1305; 8-byte public tag selects the room without trial decryption |
+| **Channel crypto** | Shared-key group rooms | key = BLAKE2s(name ‖ password), random after a member is removed; ChaCha20-Poly1305; 8-byte public tag selects the room without trial decryption |
 | **At rest** | Chat history, roster, keys | AES-encrypted Hive boxes; the AES key + identity private key live in the OS Keystore/Keychain (`flutter_secure_storage`) |
 
 **Two-tier envelope.** Every application message is wrapped as: outer cipher
@@ -372,7 +372,13 @@ what closes the hole.
 
 > **Scope note.** Group channels use one shared symmetric key (no per-sender
 > forward secrecy — that needs a group key-agreement protocol like MLS, out of
-> scope). Author authenticity within a channel still holds via the Ed25519
+> scope). The key does change when an admin removes somebody: the new one is
+> random and goes to every remaining member over their own 1:1 encryption, in a
+> record the admin signed (`room_key_change.dart`, `room_keys.dart`). It
+> reaches the admin's contacts only; anybody else in the room has to be invited
+> again, and the app says how many. The old key keeps opening late mail from
+> known members for 15 days. A member on an older build takes the new key from
+> an ordinary invitation and keeps the removed person's old posts readable. Author authenticity within a channel still holds via the Ed25519
 > signature. The Noise implementation is verified for self-consistency, not
 > against the official Noise KATs (fine for cubechat↔cubechat).
 
@@ -431,7 +437,25 @@ the relay. Now it is the recipient's key, the time, the size and the address the
 socket came from — plus the sender, for a contact on an older build. Whoever
 runs a relay can still match senders to recipients if they set out to: a phone
 reads its own mail, and on our relay proves its key, over the socket it
-publishes on. Only Tor would close that, and there is none yet.
+publishes on.
+
+**Through Tor** (Profile → Internet fallback, phones only, off by default)
+closes that. Every connection to a relay and to our own server then goes through
+the Tor Project's C tor inside the app (`lib/core/transport/tor/`,
+`ios/Runner/TorRunner.swift`, `CubechatTorPlugin.kt`), so the far end sees a Tor
+exit instead of the phone. Reading and writing become two sets of sockets on
+different circuits: the reading one proves our key, the writing one never does
+and never subscribes. It **fails closed** — while Tor is not up, or the setting
+has not been read yet, nothing goes out directly.
+
+What it does not do. Calls are UDP and go to the TURN server as before; map
+tiles and the push services of Apple and Google are the system's own
+connections. Somebody watching a relay closely can still guess by time: a
+message published now, a phone that comes to fetch now. And whoever runs the
+network the phone is on sees that it uses Tor. Measured from a Mac on
+2026-12-30: tor up in 2–6 s (13–18 s in the iOS simulator), a relay socket open in 0.5–1.1 s, an answer in
+0.15–0.5 s; two of the seven relays, `nos.lol` and `nostr.mom`, took 37 s or did
+not open at all.
 
 What changed is the other side. Off, a message to somebody out of Bluetooth
 range does not arrive at all until one of you walks into range of the other, and

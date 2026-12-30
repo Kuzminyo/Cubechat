@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cubechat/core/transport/tor/internet_road.dart';
 import 'package:cubechat/core/util/ui_activity.dart';
 
 /// Suite-wide test setup. Flutter picks this file up automatically and runs
@@ -18,5 +19,8 @@ import 'package:cubechat/core/util/ui_activity.dart';
 /// itself, since the countdown is the thing it is testing.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   UiActivity.debugDisableQuietTimer = true;
+  // The app says this once its settings are read; until then nothing goes out
+  // at all, and a test that talks to a server of its own would wait for it.
+  InternetRoad.instance.choose(overTor: false);
   await testMain();
 }

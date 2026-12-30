@@ -189,7 +189,7 @@ class _ChannelInfoScreenState extends ConsumerState<ChannelInfoScreen> {
     }
 
     try {
-      await messaging.sendChannelModeration(
+      final withoutKey = await messaging.sendChannelModeration(
         widget.channelName,
         memberId: member.id,
         action: switch (choice) {
@@ -200,13 +200,16 @@ class _ChannelInfoScreenState extends ConsumerState<ChannelInfoScreen> {
         until: until,
       );
       if (!mounted) return;
+      final done = switch (choice) {
+        'remove' => t.channelMemberRemoved(member.name),
+        'mute' => t.channelMemberMuted(member.name),
+        _ => t.channelMemberCleared(member.name),
+      };
       showGlassToast(
         context,
-        switch (choice) {
-          'remove' => t.channelMemberRemoved(member.name),
-          'mute' => t.channelMemberMuted(member.name),
-          _ => t.channelMemberCleared(member.name),
-        },
+        // They would otherwise just find the room silent, and nobody would
+        // know why.
+        withoutKey > 0 ? '$done\n${t.channelNewKeyNotSent(withoutKey)}' : done,
         icon: choice == 'remove'
             ? Icons.person_remove_rounded
             : Icons.volume_off_rounded,

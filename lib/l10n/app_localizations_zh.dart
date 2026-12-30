@@ -897,8 +897,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelRemoveMember => '从频道移除';
 
   @override
-  String get channelRemoveMemberHint =>
-      '这里将不再接受其发布的内容。但无法阻止其凭名称重新加入——共享密钥就是唯一的成员资格。';
+  String get channelRemoveMemberHint => '频道会换用新密钥，对方将无法阅读新内容。已经收到的内容仍会留在对方手机上。';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return '未收到新密钥的成员：$count 人。他们不在你的联系人中，请重新邀请。';
+  }
+
+  @override
+  String get torTitle => '通过 Tor';
+
+  @override
+  String get torSubtitle => '向中继和我们的服务器隐藏你的 IP 地址';
+
+  @override
+  String get torExplainer =>
+      '中继看到的是 Tor 地址而不是你的地址，发送与读取使用不同的连接。速度会变慢。通话、地图以及 Apple 和 Google 的推送通知不经过 Tor。Tor 未连接时，不会有任何内容直接发往互联网。';
+
+  @override
+  String torStarting(int percent) {
+    return '正在连接 Tor：$percent%';
+  }
+
+  @override
+  String get torReady => '已通过 Tor 连接';
+
+  @override
+  String get torFailed => 'Tor 未能启动。消息会等待，或通过蓝牙发送。';
 
   @override
   String get channelMuteMember => '禁言时长…';

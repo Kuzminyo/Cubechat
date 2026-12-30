@@ -88,6 +88,10 @@ class MainApplication : Application() {
             context = applicationContext,
             messenger = messenger,
         )
+        CubechatTorPlugin(
+            context = applicationContext,
+            messenger = messenger,
+        )
         VideoFramePlugin(messenger)
         // The walkie-talkie speaker. Here and not in MainActivity beside
         // OpenFilePlugin: radio plays with the app swiped away, when this

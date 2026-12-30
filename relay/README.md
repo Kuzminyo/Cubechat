@@ -38,7 +38,10 @@ said which npub sent it; now each is signed by a one-time key, and the frame is
 sealed whole (`cc2:`) for a contact whose app opens that. For an older app the
 frame still names the sender. And since a phone proves its npub here (NIP-42)
 on the socket it publishes on, whoever runs this machine could still match the
-two if they set out to. The mesh leaks none of this.
+two if they set out to. A phone with **Through Tor** on publishes on a separate
+socket that never answers AUTH and never subscribes, from another Tor circuit;
+many such phones can share one exit address, which matters for any limit counted
+per address. The mesh leaks none of this.
 
 ## What runs where
 

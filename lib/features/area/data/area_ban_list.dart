@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/transport/tor/internet_road.dart';
 import '../../../core/util/debug_log.dart';
 import '../../moderation/data/ban_list_controller.dart' show banListPublicKeyHex;
 
@@ -92,11 +93,17 @@ typedef AreaBanFetcher = Future<Map<String, dynamic>?> Function();
 const String kAreaBanListUrl = 'https://push.cubechat.tech/banned/area';
 
 Future<Map<String, dynamic>?> fetchAreaBanList() async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  final road = InternetRoad.instance;
+  HttpClient? client;
   try {
+    client = await road.httpClient(
+      circuit: Circuit.area,
+      timeout: const Duration(seconds: 10),
+    );
     final request = await client.getUrl(Uri.parse(kAreaBanListUrl));
-    final response =
-        await request.close().timeout(const Duration(seconds: 15));
+    final response = await request
+        .close()
+        .timeout(road.patience(const Duration(seconds: 15)));
     if (response.statusCode != 200) {
       await response.drain<void>();
       return null;
@@ -104,7 +111,7 @@ Future<Map<String, dynamic>?> fetchAreaBanList() async {
     final text = await response
         .transform(utf8.decoder)
         .join()
-        .timeout(const Duration(seconds: 15));
+        .timeout(road.patience(const Duration(seconds: 15)));
     if (text.length > 512 * 1024) return null;
     final decoded = jsonDecode(text);
     return decoded is Map<String, dynamic> ? decoded : null;
@@ -112,6 +119,6 @@ Future<Map<String, dynamic>?> fetchAreaBanList() async {
     DebugLog.instance.log('AREA', 'ban list unavailable: $e');
     return null;
   } finally {
-    client.close(force: true);
+    client?.close(force: true);
   }
 }

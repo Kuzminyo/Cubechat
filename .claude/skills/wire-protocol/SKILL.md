@@ -241,6 +241,32 @@ the internet.
 - Texts one to one only. Media has no retry of its own yet, and a room no second
   tick.
 
+## A room's key changes when somebody is removed
+
+`channelInvite` carries two things since 2026-12-30: the plain `ChannelInvite`,
+and, with a first byte of `0x02`, a signed `RoomKeyChange`
+(`room_key_change.dart`; `RoomKeys` in `room_keys.dart` decides). No new type
+byte. The admin always sends a plain invite with the new key first: a build
+before that date reads only that, and drops the record as malformed.
+
+- Epochs count up; on a tie the higher key bytes win, so two admins removing at
+  once end on one key.
+- The old key opens mail for 15 days (`PeerId.maxMailAge`), and only from people
+  already known in the room and not removed. A new name under an old key is the
+  removed person coming back.
+- A plain invite no longer replaces the key of a room we are in, except from a
+  known admin at epoch 0, or where nobody else was ever heard.
+- Never derive a room's key from its name after epoch 0 — `keyForTag`.
+
+## Relays through Tor
+
+Everything that leaves for a relay or our own server goes through
+`InternetRoad.instance` (`transport/tor/internet_road.dart`). **Never call
+`WebSocketChannel.connect` or `HttpClient()` directly**: that is a connection
+from the phone's own address while the person believes Tor is on. With Tor, the
+pool is two: `inbox` proves our key and reads, `outbox` only writes. Anything
+addressed to our own key is published on `inbox`; on `outbox` it would name us.
+
 ## Media chunking
 
 Chunks are sized for the fragmenter, not for one BLE write. Matching a chunk to

@@ -6,6 +6,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../util/cost_meter.dart';
 import '../../util/debug_log.dart';
+import '../tor/internet_road.dart';
 import 'nostr_event.dart';
 import 'nostr_relay_protocol.dart';
 import 'nostr_signer.dart';
@@ -161,7 +162,8 @@ class RadioRelayLink {
     DateTime Function()? clock,
   })  : _url = url,
         _onFrame = onFrame,
-        _connect = connect ?? WebSocketChannel.connect,
+        _connect = connect ??
+            ((uri) => InternetRoad.instance.open(uri, circuit: Circuit.radio)),
         _newSigner = newSigner ?? _throwawaySigner,
         _clock = clock ?? DateTime.now;
 

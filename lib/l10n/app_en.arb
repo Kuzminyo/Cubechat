@@ -490,7 +490,29 @@
   "channelBackToChannel": "Back to the channel",
   "channelMemberActions": "Member",
   "channelRemoveMember": "Remove from the channel",
-  "channelRemoveMemberHint": "Their posts stop being accepted here. Nothing stops them rejoining by name — a shared key is the only membership there is.",
+  "channelRemoveMemberHint": "The channel gets a new key, so they can't read new posts. What they already received stays on their phone.",
+  "channelNewKeyNotSent": "Members without the new key: {count}. They are not in your contacts, so invite them again.",
+  "@channelNewKeyNotSent": {
+    "description": "Shown after an admin removes a member and the channel's key changes. The new key only goes to people in the admin's contacts.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "torTitle": "Through Tor",
+  "torSubtitle": "Hides your IP address from relays and our server",
+  "torExplainer": "Relays see a Tor address instead of yours, and the connection you send on is separate from the one you read on. It is slower. Calls, maps and the push notifications of Apple and Google do not go through Tor. While Tor is not connected, nothing goes over the internet directly.",
+  "torStarting": "Connecting to Tor: {percent}%",
+  "@torStarting": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "torReady": "Connected through Tor",
+  "torFailed": "Tor did not start. Messages wait or go over Bluetooth.",
   "channelMuteMember": "Mute for…",
   "channelUnmuteMember": "Let them post again",
   "channelMemberRemoved": "{name} was removed",

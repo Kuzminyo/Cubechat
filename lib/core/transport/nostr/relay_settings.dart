@@ -11,7 +11,18 @@ import 'websocket_relay_client.dart';
 /// User configuration for the Nostr internet fallback (M6).
 @immutable
 class RelaySettings {
-  const RelaySettings({required this.enabled, required this.urls});
+  const RelaySettings({
+    required this.enabled,
+    required this.urls,
+    this.overTor = false,
+  });
+
+  /// Everything this app sends over the internet goes through Tor, except what
+  /// cannot: see `InternetRoad`, which is what enforces it. Off by default. It
+  /// hides this phone's address from the relays and makes them see who writes
+  /// and who reads as two strangers; it costs seconds on every connection,
+  /// speed on every photo, and battery.
+  final bool overTor;
 
   /// Off by default. cubechat's whole promise is that it needs no servers, so
   /// touching one is a decision the user makes explicitly: a relay learns your
@@ -192,19 +203,22 @@ class RelaySettings {
   /// True when the fallback should actually run.
   bool get isActive => enabled && urls.isNotEmpty;
 
-  RelaySettings copyWith({bool? enabled, List<String>? urls}) => RelaySettings(
+  RelaySettings copyWith({bool? enabled, List<String>? urls, bool? overTor}) =>
+      RelaySettings(
         enabled: enabled ?? this.enabled,
         urls: urls ?? this.urls,
+        overTor: overTor ?? this.overTor,
       );
 
   @override
   bool operator ==(Object other) =>
       other is RelaySettings &&
       other.enabled == enabled &&
+      other.overTor == overTor &&
       listEquals(other.urls, urls);
 
   @override
-  int get hashCode => Object.hash(enabled, Object.hashAll(urls));
+  int get hashCode => Object.hash(enabled, overTor, Object.hashAll(urls));
 }
 
 /// Live connection state per relay, published by the relay pool inside

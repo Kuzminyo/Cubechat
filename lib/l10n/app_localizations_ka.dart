@@ -934,7 +934,35 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'მისი პოსტები აქ აღარ მიიღება. არაფერი უშლის ხელს, სახელით ხელახლა შემოვიდეს — საერთო გასაღები ერთადერთი წევრობაა, რაც არსებობს.';
+      'არხს ახალი გასაღები ექნება და ის ახალ პოსტებს ვეღარ წაიკითხავს. რაც უკვე მიიღო, მის ტელეფონში დარჩება.';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'წევრები ახალი გასაღების გარეშე: $count. ისინი თქვენს კონტაქტებში არ არიან, ხელახლა მოიწვიეთ.';
+  }
+
+  @override
+  String get torTitle => 'Tor-ის გავლით';
+
+  @override
+  String get torSubtitle =>
+      'მალავს თქვენს IP მისამართს რელეებისა და ჩვენი სერვერისგან';
+
+  @override
+  String get torExplainer =>
+      'რელეები თქვენი მისამართის ნაცვლად Tor-ის მისამართს ხედავენ, გაგზავნა კი წაკითხვისგან ცალკე კავშირით ხდება. ეს უფრო ნელია. ზარები, რუკები და Apple-ისა და Google-ის push შეტყობინებები Tor-ის გავლით არ მიდის. სანამ Tor დაკავშირებული არ არის, ინტერნეტში პირდაპირ არაფერი გადის.';
+
+  @override
+  String torStarting(int percent) {
+    return 'Tor-თან დაკავშირება: $percent%';
+  }
+
+  @override
+  String get torReady => 'დაკავშირებულია Tor-ის გავლით';
+
+  @override
+  String get torFailed =>
+      'Tor ვერ გაეშვა. შეტყობინებები იცდის ან Bluetooth-ით მიდის.';
 
   @override
   String get channelMuteMember => 'დადუმება…';

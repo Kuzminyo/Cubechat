@@ -11,6 +11,7 @@ import '../../../core/storage/hive_cipher.dart';
 import '../../../core/storage/hive_init.dart';
 import '../../../core/transport/nostr/nostr_event.dart';
 import '../../../core/transport/nostr/nostr_signer.dart';
+import '../../../core/transport/tor/internet_road.dart';
 import '../../../core/util/debug_log.dart';
 import '../domain/report.dart';
 
@@ -24,19 +25,26 @@ import '../domain/report.dart';
 typedef ReportPoster = Future<int> Function(Uri endpoint, String body);
 
 Future<int> _defaultPost(Uri endpoint, String body) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+  final road = InternetRoad.instance;
+  HttpClient? client;
   try {
+    client = await road.httpClient(
+      circuit: Circuit.account,
+      timeout: const Duration(seconds: 12),
+    );
     final request = await client.postUrl(endpoint);
     request.headers.contentType = ContentType.json;
     request.write(body);
-    final response = await request.close().timeout(const Duration(seconds: 20));
+    final response = await request
+        .close()
+        .timeout(road.patience(const Duration(seconds: 20)));
     await response.drain<void>();
     return response.statusCode;
   } catch (e) {
     DebugLog.instance.log('REPORT', '${endpoint.host} did not answer: $e');
     return -1;
   } finally {
-    client.close(force: true);
+    client?.close(force: true);
   }
 }
 

@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/storage/hive_cipher.dart';
 import '../../../core/storage/hive_init.dart';
 import '../../../core/transport/nostr/relay_settings.dart';
+import '../../../core/transport/tor/internet_road.dart';
 
 // [RelaySettings], the relay status and the slow-network flag live in core —
 // the transport applies the one and publishes the other two. Re-exported so
@@ -17,6 +19,7 @@ export '../../../core/transport/nostr/relay_settings.dart';
 class RelaySettingsController extends Notifier<RelaySettings> {
   static const _enabledKey = 'nostr.enabled';
   static const _urlsKey = 'nostr.relays';
+  static const _overTorKey = 'internet.overTor';
 
   /// Relay endpoints retired from the defaults, dropped once from lists that
   /// were saved while they were still stock.
@@ -107,15 +110,47 @@ class RelaySettingsController extends Notifier<RelaySettings> {
         await box.put(_addedAppliedKey, true);
       }
 
+      // A phone's backup can be restored on a computer, which has no tor.
+      final overTor = (box.get(_overTorKey) as bool? ?? false) &&
+          InternetRoad.instance.canUseTor;
+      // Before the state: whoever listens to it starts dialling at once.
+      InternetRoad.instance.choose(overTor: overTor);
       state = RelaySettings(
         enabled: enabled,
         urls: (stored == null || stored.isEmpty)
             ? RelaySettings.defaultUrls
             : stored,
+        overTor: overTor,
       );
     } catch (e) {
       debugPrint('RelaySettings load failed: $e');
+      // The box did not open — a phone woken before its first unlock, say.
+      // What the defaults say about relays is a fair guess; what they say
+      // about Tor would give away the address of somebody who turned it on.
+      final overTor = await _mirroredOverTor();
+      InternetRoad.instance.choose(overTor: overTor);
+      state = state.copyWith(overTor: overTor);
     }
+  }
+
+  /// The one setting also kept outside the encrypted box, so it can be read
+  /// when the box cannot.
+  Future<bool> _mirroredOverTor() async {
+    if (!InternetRoad.instance.canUseTor) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_overTorKey) ?? false;
+    } catch (e) {
+      debugPrint('RelaySettings mirror failed: $e');
+      return true;
+    }
+  }
+
+  Future<void> setOverTor(bool value) async {
+    if (value && !InternetRoad.instance.canUseTor) return;
+    InternetRoad.instance.choose(overTor: value);
+    state = state.copyWith(overTor: value);
+    await _persist();
   }
 
   Future<void> setEnabled(bool value) async {
@@ -145,19 +180,38 @@ class RelaySettingsController extends Notifier<RelaySettings> {
   /// Turn the fallback off and restore the stock relay list — used by
   /// Emergency Wipe, which must leave no trace of who you talked to.
   Future<void> reset() async {
+    InternetRoad.instance.choose(overTor: false);
     state = RelaySettings.initial;
+    await _mirror(false);
     try {
       await _box?.delete(_enabledKey);
       await _box?.delete(_urlsKey);
+      await _box?.delete(_overTorKey);
     } catch (e) {
       debugPrint('RelaySettings reset failed: $e');
     }
   }
 
+  Future<void> _mirror(bool overTor) async {
+    if (!InternetRoad.instance.canUseTor) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (overTor) {
+        await prefs.setBool(_overTorKey, true);
+      } else {
+        await prefs.remove(_overTorKey);
+      }
+    } catch (e) {
+      debugPrint('RelaySettings mirror failed: $e');
+    }
+  }
+
   Future<void> _persist() async {
+    await _mirror(state.overTor);
     final box = _box;
     if (box == null) return;
     try {
+      await box.put(_overTorKey, state.overTor);
       await box.put(_enabledKey, state.enabled);
       await box.put(_urlsKey, state.urls);
     } catch (e) {

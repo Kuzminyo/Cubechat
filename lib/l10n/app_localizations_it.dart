@@ -938,7 +938,35 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'I suoi post non vengono più accettati qui. Nulla gli impedisce di rientrare tramite il nome: la chiave condivisa è l\'unica forma di appartenenza.';
+      'Il canale avrà una nuova chiave e non potrà leggere i nuovi post. Quello che ha già ricevuto resta sul suo telefono.';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'Membri senza la nuova chiave: $count. Non sono tra i tuoi contatti, invitali di nuovo.';
+  }
+
+  @override
+  String get torTitle => 'Tramite Tor';
+
+  @override
+  String get torSubtitle =>
+      'Nasconde il tuo indirizzo IP ai relay e al nostro server';
+
+  @override
+  String get torExplainer =>
+      'I relay vedono un indirizzo Tor al posto del tuo e l\'invio usa una connessione diversa dalla lettura. È più lento. Chiamate, mappe e notifiche push di Apple e Google non passano da Tor. Finché Tor non è connesso, nulla va direttamente su internet.';
+
+  @override
+  String torStarting(int percent) {
+    return 'Connessione a Tor: $percent%';
+  }
+
+  @override
+  String get torReady => 'Connesso tramite Tor';
+
+  @override
+  String get torFailed =>
+      'Tor non si è avviato. I messaggi aspettano o vanno via Bluetooth.';
 
   @override
   String get channelMuteMember => 'Silenzia per…';

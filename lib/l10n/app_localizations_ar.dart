@@ -940,7 +940,33 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'لن تُقبل منشوراته هنا بعد الآن. لا شيء يمنعه من الانضمام مجددًا بالاسم — فالمفتاح المشترك هو العضوية الوحيدة الموجودة.';
+      'ستحصل القناة على مفتاح جديد، فلن يتمكن من قراءة المنشورات الجديدة. ما وصله من قبل يبقى على هاتفه.';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'أعضاء بلا المفتاح الجديد: $count. ليسوا ضمن جهات اتصالك، فادعهم من جديد.';
+  }
+
+  @override
+  String get torTitle => 'عبر Tor';
+
+  @override
+  String get torSubtitle => 'يخفي عنوان IP الخاص بك عن المرحّلات وعن خادمنا';
+
+  @override
+  String get torExplainer =>
+      'ترى المرحّلات عنوان Tor بدلًا من عنوانك، ويجري الإرسال عبر اتصال منفصل عن اتصال القراءة. هذا أبطأ. المكالمات والخرائط وإشعارات Apple وGoogle لا تمر عبر Tor. وما دام Tor غير متصل، لا يخرج شيء إلى الإنترنت مباشرة.';
+
+  @override
+  String torStarting(int percent) {
+    return 'جارٍ الاتصال بـ Tor: ‏$percent%';
+  }
+
+  @override
+  String get torReady => 'متصل عبر Tor';
+
+  @override
+  String get torFailed => 'لم يبدأ Tor. تنتظر الرسائل أو تُرسل عبر Bluetooth.';
 
   @override
   String get channelMuteMember => 'كتم لمدة…';

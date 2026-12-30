@@ -75,6 +75,7 @@ class ChannelController extends Notifier<Map<String, Channel>>
       throw ArgumentError('channel name is too long');
     }
     final key = await ChannelCrypto.deriveKey(name, password);
+    if (_alreadyPast(name, key) case final here?) return here;
     final tag = await ChannelCrypto.deriveTag(key);
     return _store(name, key, tag, hasPassword: password.isNotEmpty);
   }
@@ -90,9 +91,115 @@ class ChannelController extends Notifier<Map<String, Channel>>
     if (key.length != ChannelCrypto.keyLen) {
       throw ArgumentError('channel key must be ${ChannelCrypto.keyLen} bytes');
     }
+    if (_alreadyPast(name, key) case final here?) return here;
     final tag = await ChannelCrypto.deriveTag(key);
     // Invited, so somebody was here first — see [Channel.viaInvite].
     return _store(name, key, tag, hasPassword: false, viaInvite: true);
+  }
+
+  /// The room as it is, when [key] is one it has moved on from. Typing the name
+  /// and password again, or scanning an old code, must not take this phone back
+  /// to a key everybody else has left.
+  Channel? _alreadyPast(String name, Uint8List key) {
+    final here = state[name];
+    if (here == null) return null;
+    return here.oldKeys.any((old) => _bytesEqual(old.key, key)) ? here : null;
+  }
+
+  @override
+  Iterable<Channel> get joined => state.values;
+
+  @override
+  Future<Channel?> changeKey(
+    String name, {
+    required Uint8List key,
+    int? epoch,
+    Uint8List? record,
+    Set<String> owedTo = const {},
+  }) async {
+    final current = state[normalizeChannelName(name)];
+    if (current == null) return null;
+    final comments = state[communityNameFor(current.name)];
+    final carriesComments = comments != null &&
+        _bytesEqual(
+          comments.key,
+          await ChannelCrypto.deriveCommunityKey(current.key),
+        );
+    final next = await _moved(
+      current,
+      key,
+      epoch: epoch,
+      record: record,
+      owedTo: owedTo,
+    );
+    if (carriesComments) {
+      await _moved(comments, await ChannelCrypto.deriveCommunityKey(key));
+    }
+    return next;
+  }
+
+  Future<Channel> _moved(
+    Channel from,
+    Uint8List key, {
+    int? epoch,
+    Uint8List? record,
+    Set<String> owedTo = const {},
+  }) async {
+    final tag = await ChannelCrypto.deriveTag(key);
+    // Read again: something else may have changed the room during the await.
+    final current = state[from.name] ?? from;
+    final next = current.copyWith(
+      key: key,
+      tag: tag,
+      keyEpoch: epoch,
+      keyRecord: record,
+      keyOwedTo: owedTo,
+      oldKeys:
+          _bytesEqual(current.key, key) ? null : _retired(current, except: key),
+    );
+    await _replace(next);
+    return next;
+  }
+
+  /// [room]'s old keys once its present one joins them.
+  static List<OldRoomKey> _retired(Channel room, {required Uint8List except}) =>
+      [
+        OldRoomKey(key: room.key, tag: room.tag, retiredAt: DateTime.now()),
+        for (final old in room.oldKeys)
+          if (!_bytesEqual(old.key, except)) old,
+      ].take(OldRoomKey.kept).toList();
+
+  @override
+  Future<void> keyReached(String name, String memberId) async {
+    final current = state[normalizeChannelName(name)];
+    if (current == null || !current.keyOwedTo.contains(memberId)) return;
+    await _replace(
+      current.copyWith(keyOwedTo: {...current.keyOwedTo}..remove(memberId)),
+    );
+  }
+
+  @override
+  Future<void> noteInvited(String name, String memberId) async {
+    final current = state[normalizeChannelName(name)];
+    if (current == null || current.invited.contains(memberId)) return;
+    await _replace(current.copyWith(invited: {...current.invited, memberId}));
+  }
+
+  @override
+  Future<bool> followsAnotherKey(String name) async {
+    final room = state[normalizeChannelName(name)];
+    final parentName = channelForCommunity(name);
+    final parent = parentName == null ? null : state[parentName];
+    if (room == null || parent == null) return false;
+    return _bytesEqual(
+      room.key,
+      await ChannelCrypto.deriveCommunityKey(parent.key),
+    );
+  }
+
+  Future<void> _replace(Channel next) async {
+    state = {...state, next.name: next};
+    await _persist(next);
   }
 
   /// Open the discussion room attached to [channelName], joining it if this is
@@ -141,11 +248,22 @@ class ChannelController extends Notifier<Map<String, Channel>>
     required bool hasPassword,
     bool viaInvite = false,
   }) async {
+    final before = state[name];
+    final sameKey = before != null && _bytesEqual(before.key, key);
     final channel = Channel(
       name: name,
       hasPassword: hasPassword,
       key: key,
       tag: tag,
+      // Joining again with the key we have changes nothing about it. Another
+      // key starts the count over: it was handed to us without its history.
+      keyEpoch: sameKey ? before.keyEpoch : 0,
+      keyRecord: sameKey ? before.keyRecord : null,
+      keyOwedTo: sameKey ? before.keyOwedTo : const {},
+      oldKeys: before == null || sameKey
+          ? before?.oldKeys ?? const []
+          : _retired(before, except: key),
+      invited: before?.invited ?? const {},
       // Sticky: re-deriving a room you were invited to, by typing its name,
       // does not promote you to having founded it.
       viaInvite: state[name]?.viaInvite ?? viaInvite,
@@ -168,18 +286,7 @@ class ChannelController extends Notifier<Map<String, Channel>>
   Future<void> setAdminOnly(String name, bool value) async {
     final current = state[normalizeChannelName(name)];
     if (current == null || current.adminOnly == value) return;
-    final next = Channel(
-      name: current.name,
-      hasPassword: current.hasPassword,
-      key: current.key,
-      tag: current.tag,
-      joinedAt: current.joinedAt,
-      viaInvite: current.viaInvite,
-      adminOnly: value,
-      shareHistory: current.shareHistory,
-    );
-    state = {...state, next.name: next};
-    await _persist(next);
+    await _replace(current.copyWith(adminOnly: value));
   }
 
   /// Whether a new member is handed the backlog without asking.
@@ -189,18 +296,7 @@ class ChannelController extends Notifier<Map<String, Channel>>
   Future<void> setShareHistory(String name, bool value) async {
     final current = state[normalizeChannelName(name)];
     if (current == null || current.shareHistory == value) return;
-    final next = Channel(
-      name: current.name,
-      hasPassword: current.hasPassword,
-      key: current.key,
-      tag: current.tag,
-      joinedAt: current.joinedAt,
-      viaInvite: current.viaInvite,
-      adminOnly: current.adminOnly,
-      shareHistory: value,
-    );
-    state = {...state, next.name: next};
-    await _persist(next);
+    await _replace(current.copyWith(shareHistory: value));
   }
 
   /// Leave a channel — forget its key. Existing message history for the
@@ -217,10 +313,22 @@ class ChannelController extends Notifier<Map<String, Channel>>
   }
 
   /// The joined channel whose public selector matches [tag], or null if we're
-  /// not a member. Linear scan — the join list is tiny.
-  Channel? channelForTag(Uint8List tag) {
+  /// not a member. Linear scan — the join list is tiny. An old key is only
+  /// tried once every present one has said no.
+  @override
+  ({Channel channel, Uint8List key, bool current})? keyForTag(Uint8List tag) {
     for (final c in state.values) {
-      if (_bytesEqual(c.tag, tag)) return c;
+      if (_bytesEqual(c.tag, tag)) {
+        return (channel: c, key: c.key, current: true);
+      }
+    }
+    final now = DateTime.now();
+    for (final c in state.values) {
+      for (final old in c.oldKeys) {
+        if (_bytesEqual(old.tag, tag) && old.readableAt(now)) {
+          return (channel: c, key: old.key, current: false);
+        }
+      }
     }
     return null;
   }
@@ -256,6 +364,19 @@ class ChannelController extends Notifier<Map<String, Channel>>
         'viaInvite': c.viaInvite,
         'adminOnly': c.adminOnly,
         'shareHistory': c.shareHistory,
+        if (c.keyEpoch > 0) 'keyEpoch': c.keyEpoch,
+        if (c.keyRecord != null) 'keyRecordHex': _hexOf(c.keyRecord!),
+        if (c.oldKeys.isNotEmpty)
+          'oldKeys': [
+            for (final old in c.oldKeys)
+              {
+                'keyHex': _hexOf(old.key),
+                'tagHex': _hexOf(old.tag),
+                'retiredAtMs': old.retiredAt.millisecondsSinceEpoch,
+              },
+          ],
+        if (c.keyOwedTo.isNotEmpty) 'keyOwedTo': c.keyOwedTo.toList(),
+        if (c.invited.isNotEmpty) 'invited': c.invited.toList(),
       };
 
   static Channel _decode(Map<dynamic, dynamic> m) => Channel(
@@ -272,7 +393,28 @@ class ChannelController extends Notifier<Map<String, Channel>>
         viaInvite: (m['viaInvite'] as bool?) ?? false,
         adminOnly: (m['adminOnly'] as bool?) ?? false,
         shareHistory: (m['shareHistory'] as bool?) ?? false,
+        keyEpoch: (m['keyEpoch'] as int?) ?? 0,
+        keyRecord: switch (m['keyRecordHex']) {
+          final String hex => _hexDecode(hex),
+          _ => null,
+        },
+        oldKeys: [
+          for (final old in (m['oldKeys'] as List?) ?? const <dynamic>[])
+            if (old is Map)
+              OldRoomKey(
+                key: _hexDecode(old['keyHex'] as String),
+                tag: _hexDecode(old['tagHex'] as String),
+                retiredAt: DateTime.fromMillisecondsSinceEpoch(
+                  old['retiredAtMs'] as int,
+                ),
+              ),
+        ],
+        keyOwedTo: _strings(m['keyOwedTo']),
+        invited: _strings(m['invited']),
       );
+
+  static Set<String> _strings(Object? raw) =>
+      raw is List ? raw.whereType<String>().toSet() : const {};
 
   static bool _bytesEqual(Uint8List a, Uint8List b) {
     if (a.length != b.length) return false;

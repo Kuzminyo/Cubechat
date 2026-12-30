@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/transport/nostr/nostr_event.dart';
 import '../../../core/transport/nostr/nostr_pow.dart';
 import '../../../core/transport/nostr/nostr_signer.dart';
+import '../../../core/transport/tor/internet_road.dart';
 import '../../../core/util/debug_log.dart';
 import '../../moderation/domain/report.dart';
 import '../domain/area_event.dart';
@@ -17,20 +18,26 @@ import '../domain/area_event.dart';
 typedef AreaReportPoster = Future<int> Function(Uri endpoint, String body);
 
 Future<int> _defaultPost(Uri endpoint, String body) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+  final road = InternetRoad.instance;
+  HttpClient? client;
   try {
+    client = await road.httpClient(
+      circuit: Circuit.area,
+      timeout: const Duration(seconds: 12),
+    );
     final request = await client.postUrl(endpoint);
     request.headers.contentType = ContentType.json;
     request.write(body);
-    final response =
-        await request.close().timeout(const Duration(seconds: 20));
+    final response = await request
+        .close()
+        .timeout(road.patience(const Duration(seconds: 20)));
     await response.drain<void>();
     return response.statusCode;
   } catch (e) {
     DebugLog.instance.log('AREA', 'report: ${endpoint.host} did not answer: $e');
     return -1;
   } finally {
-    client.close(force: true);
+    client?.close(force: true);
   }
 }
 

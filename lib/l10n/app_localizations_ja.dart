@@ -909,7 +909,33 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'この人の投稿はここで受け付けられなくなります。ただし名前で再参加することは防げません。共有鍵がメンバーシップのすべてだからです。';
+      'チャンネルの鍵が新しくなり、この人は新しい投稿を読めなくなります。すでに届いたものは相手の端末に残ります。';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return '新しい鍵が届かないメンバー：$count人。連絡先にいないため、もう一度招待してください。';
+  }
+
+  @override
+  String get torTitle => 'Tor経由';
+
+  @override
+  String get torSubtitle => 'リレーと当方のサーバーからIPアドレスを隠します';
+
+  @override
+  String get torExplainer =>
+      'リレーにはあなたの代わりにTorのアドレスが見え、送信は受信とは別の接続で行われます。速度は遅くなります。通話、地図、AppleとGoogleのプッシュ通知はTorを通りません。Torに接続していない間は、何も直接インターネットに送られません。';
+
+  @override
+  String torStarting(int percent) {
+    return 'Torに接続中：$percent%';
+  }
+
+  @override
+  String get torReady => 'Tor経由で接続済み';
+
+  @override
+  String get torFailed => 'Torを起動できませんでした。メッセージは待機するか、Bluetoothで送られます。';
 
   @override
   String get channelMuteMember => '投稿を制限…';

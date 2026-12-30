@@ -105,6 +105,15 @@ this policy:** it can see the Nostr public key a frame is addressed to, when it
 was sent, how large it was, whether it should wake the recipient's phone or is a
 call, and the IP address it came from. The Bluetooth mesh does not leak this.
 
+**You can hide the IP address with Tor.** Profile → Internet fallback → Through
+Tor sends the app's connections to relays and to our own server through the Tor
+network, on Android and iPhone. The relay and our server then see the address of
+a Tor computer instead of yours, and messages leave by a different connection
+from the one your phone reads its own mail on. It is off unless you turn it on.
+It does **not** cover calls, maps, or the push services of Apple and Google.
+Your network provider can see that you use Tor. The timing of messages can still
+help a relay guess who writes to whom.
+
 **It is not told who sent the frame, with two exceptions.** Since the version of
 30 December 2026 each frame is signed with a one-time key and sealed as a whole
 to the recipient. First, a contact whose app (on any of their devices) is older
@@ -140,6 +149,12 @@ an area chat screen is open.
 A room's key is derived from its name and password. Anyone who knows both can
 read the room. Rooms are not forward-secret, and a room password is only as
 good as the care taken in sharing it.
+
+When an administrator removes a member, the room gets a new random key, sent to
+each remaining member in an encrypted private message. The removed person cannot
+read what is written with it, but keeps what they already received. Members
+whose app has not received the new key yet go on writing with the old one until
+it arrives.
 
 ### 4.4 AirDrop (sending files to someone nearby)
 
@@ -397,9 +412,9 @@ switches, your current temporary keys (until they expire), the authors you
 blocked there (for a day) and your own notes until they expire. What you read
 there is held in memory only and never written to disk.
 
-**What we, the relay operator, see.** Cubechat has no Tor, so **our relay sees
-the IP address of a reader next to the city they subscribe to, and of a writer
-next to what they write**. We do not log it: the `/area` route keeps no access
+**What we, the relay operator, see.** Unless you turned on **Through Tor**
+(section 4.2), **our relay sees the IP address of a reader next to the city they
+subscribe to, and of a writer next to what they write**. We do not log it: the `/area` route keeps no access
 log, its limits per address are counters in memory, and no address is stored
 with any event. For the same reason there is **no ban by IP address**:
 moderation removes events and refuses keys.
@@ -427,7 +442,8 @@ each piece to whoever is listening on that channel at that moment and keeps
 nothing: it is sent as a Nostr ephemeral event, which the relay does not store.
 The relay sees an 8-byte channel label (fixed for a group; changing every hour
 for a contact), a one-time key made fresh for each connection rather than your
-identity, the size and time of each piece, and your IP address. It cannot hear
+identity, the size and time of each piece, and your IP address (a Tor address,
+if you turned on **Through Tor**). It cannot hear
 what is said or tell who you are talking to. With relays off, the
 walkie-talkie stays on Bluetooth only.
 
@@ -642,7 +658,7 @@ weigh that.
 Known limitations, stated plainly because you deserve to know them:
 
 - **Group rooms are not forward-secret**, and their key is derived from a
-  name and a password.
+  name and a password until a member is removed.
 - **Received media is stored decrypted** inside the app's private container,
   protected by the operating system's app sandbox rather than by a second
   layer of encryption.

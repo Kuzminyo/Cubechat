@@ -19,6 +19,7 @@ import '../locale/locale_controller.dart';
 import '../transport/nostr/nostr_event.dart';
 import '../transport/nostr/nostr_pow.dart';
 import '../transport/nostr/nostr_signer.dart';
+import '../transport/tor/internet_road.dart';
 import '../util/coalescer.dart';
 import '../util/debug_log.dart';
 import '../util/platform_info.dart';
@@ -291,14 +292,18 @@ class PushRegistration {
     String token,
   ) async {
     final host = Uri.parse(endpoint).host;
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 12);
+    final road = InternetRoad.instance;
+    HttpClient? client;
     try {
+      client = await road.httpClient(
+        circuit: Circuit.account,
+        timeout: const Duration(seconds: 12),
+      );
       final request = await client.postUrl(Uri.parse(endpoint));
       request.headers.contentType = ContentType.json;
       request.write(jsonEncode(event.toJson()));
       final response = await request.close().timeout(
-            const Duration(seconds: 20),
+            road.patience(const Duration(seconds: 20)),
           );
       final body = await response.transform(utf8.decoder).join();
       final ok = response.statusCode == 200;
@@ -314,7 +319,7 @@ class PushRegistration {
       DebugLog.instance.log('PUSH', '$host did not answer: $e');
       return (ok: false, powBits: null);
     } finally {
-      client.close(force: true);
+      client?.close(force: true);
     }
   }
 

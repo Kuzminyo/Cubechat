@@ -210,8 +210,10 @@ class InboundHarness {
   /// What [peer]'s phone reads out of a control frame we sent it — the
   /// [framePayload] of a transport frame. Null for one not under SealedBox.
   Future<({InnerPayloadType type, Uint8List body})?> openedByPeer(
-    Uint8List framePayload,
-  ) async {
+    Uint8List framePayload, {
+    TestPhone? by,
+  }) async {
+    final peer = by ?? this.peer;
     final env = TransportEnvelope.decode(framePayload);
     if (env.body.first != 0x01) return null;
     final signed = await SignedPayload.verify(

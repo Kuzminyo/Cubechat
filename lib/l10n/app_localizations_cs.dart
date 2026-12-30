@@ -937,7 +937,35 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'Jeho příspěvky tu přestanou být přijímány. Nic mu nebrání se podle názvu znovu připojit — sdílený klíč je jediné členství, které existuje.';
+      'Kanál dostane nový klíč, takže nové příspěvky už nepřečte. To, co už dostal, mu v telefonu zůstane.';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'Členové bez nového klíče: $count. Nemáte je v kontaktech, pozvěte je znovu.';
+  }
+
+  @override
+  String get torTitle => 'Přes Tor';
+
+  @override
+  String get torSubtitle =>
+      'Skryje vaši IP adresu před relay servery i naším serverem';
+
+  @override
+  String get torExplainer =>
+      'Relay servery vidí místo vaší adresy adresu sítě Tor a odesílání jde jiným spojením než čtení. Je to pomalejší. Hovory, mapy a push oznámení od Applu a Googlu přes Tor nejdou. Dokud není Tor připojen, nejde na internet přímo nic.';
+
+  @override
+  String torStarting(int percent) {
+    return 'Připojování k Toru: $percent %';
+  }
+
+  @override
+  String get torReady => 'Připojeno přes Tor';
+
+  @override
+  String get torFailed =>
+      'Tor se nespustil. Zprávy čekají nebo jdou přes Bluetooth.';
 
   @override
   String get channelMuteMember => 'Umlčet na…';

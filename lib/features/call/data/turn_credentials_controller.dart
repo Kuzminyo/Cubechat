@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/crypto/identity_service.dart';
 import '../../../core/transport/nostr/nostr_event.dart';
 import '../../../core/transport/nostr/nostr_signer.dart';
+import '../../../core/transport/tor/internet_road.dart';
 
 class TurnUnavailable implements Exception {
   const TurnUnavailable(this.reason);
@@ -61,9 +62,14 @@ class TurnCredentialsClient {
   }
 
   Future<TurnAccess> _fetch() async {
-    final client = HttpClient()..connectionTimeout = timeout;
+    final road = InternetRoad.instance;
     final requestedAt = now();
+    HttpClient? opened;
     try {
+      final client = opened = await road.httpClient(
+        circuit: Circuit.account,
+        timeout: timeout,
+      );
       final access = await (() async {
         final proof = await signRequest();
         final request = await client.postUrl(endpoint);
@@ -109,14 +115,14 @@ class TurnCredentialsClient {
             password: password,
             expiresAt: requestedAt.add(Duration(seconds: ttl)));
       })()
-          .timeout(timeout);
+          .timeout(road.patience(timeout));
       return _cached = access;
     } on TurnUnavailable {
       rethrow;
     } catch (_) {
       throw const TurnUnavailable('unreachable');
     } finally {
-      client.close(force: true);
+      opened?.close(force: true);
     }
   }
 }

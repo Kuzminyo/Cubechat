@@ -187,4 +187,23 @@ dependencies {
     // and the Dart side does not learn a second way to ask the same question.
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+
+    // C tor for "Through Tor" (CubechatTorPlugin.kt). A prebuilt binary, so the
+    // version is exact and changes on purpose. Its libraries are aligned for
+    // 16 KB pages (checked with readelf on this version); check a new one too,
+    // its README does not say. The iPhone half is `Tor` in ios/Podfile.
+    //
+    // Not 0.4.9.18.1, the newest on 2026-12-30: it calls a FileObserver
+    // constructor that came with Android 10, and we install on Android 7. It
+    // also adds 26 MB of country tables nobody here reads.
+    implementation("info.guardianproject:tor-android:0.4.9.17")
+    implementation("info.guardianproject:jtorctl:0.4.5.7")
+}
+
+// tor-android declares minCompileSdk 37 and uses nothing from it: its one Java
+// class is a Service around JNI. Flutter 3.41 compiles against 36, and AGP
+// 8.11 supports no newer. Without the check, a library that does need a newer
+// SDK fails at compile time instead, on the name it is missing.
+tasks.configureEach {
+    if (name.startsWith("check") && name.endsWith("AarMetadata")) enabled = false
 }

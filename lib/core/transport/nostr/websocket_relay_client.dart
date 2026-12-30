@@ -7,6 +7,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../util/cost_meter.dart';
 import '../../util/debug_log.dart';
+import '../tor/internet_road.dart';
 import 'link_quality.dart';
 import 'nostr_event.dart';
 import 'nostr_relay_protocol.dart';
@@ -57,7 +58,8 @@ class WebSocketNostrRelayClient implements NostrRelayClient {
     LinkQualityMeter? linkQuality,
     this.anchorUrl,
     List<String> pushWatchedUrls = const <String>[],
-  })  : _pushWatched = Set.unmodifiable(pushWatchedUrls),
+    WebSocketNostrRelayClient Function(LinkQualityMeter meter)? outbox,
+  })  :_pushWatched = Set.unmodifiable(pushWatchedUrls),
         _linkQuality = linkQuality ?? LinkQualityMeter(),
         _ownsLinkQuality = linkQuality == null,
         _authSigner = authSigner,
@@ -105,7 +107,8 @@ class WebSocketNostrRelayClient implements NostrRelayClient {
                 : relayUrls),
           }.toList(),
         ),
-        _connect = connect ?? WebSocketChannel.connect,
+        _connect = connect ??
+            ((uri) => InternetRoad.instance.open(uri, circuit: Circuit.inbox)),
         _watermark = sinceSeconds,
         _onWatermark = onWatermark,
         // Seeded from the pool's own mark the first time. With nothing
@@ -122,7 +125,30 @@ class WebSocketNostrRelayClient implements NostrRelayClient {
     }
     if (seenIds != null) _seenIds.addAll(seenIds);
     _slowSub = _linkQuality.changes.listen(_applySlowMode);
+    final out = _outbox = outbox?.call(_linkQuality);
+    _outboxSub = out?.stateChanges.listen((_) {
+      if (!_stateController.isClosed) _stateController.add(states);
+    });
   }
+
+  /// A second pool that carries what we write to others, over connections of
+  /// its own. Null unless Tor is on.
+  ///
+  /// Our mail is read under our own key: relays ask for proof of it before
+  /// handing over kind 1059 (NIP-42). Whatever goes out on that same socket is
+  /// then ours as well, whoever signed it — the throwaway key and the hidden
+  /// sender of a gift wrap say nothing to a relay that watched it arrive. The
+  /// outbox proves no key, asks for no mail and goes by another circuit
+  /// ([Circuit.outbox]), so what the relay sees there is a stranger.
+  ///
+  /// What it does not hide is time. A relay's owner can still notice that two
+  /// connections open and close together, or that an answer follows a message
+  /// by a second.
+  ///
+  /// Without Tor there is no point: both connections would come from the same
+  /// address, and cost twice the sockets.
+  late final WebSocketNostrRelayClient? _outbox;
+  StreamSubscription<Map<String, RelayState>>? _outboxSub;
 
   /// Longest gap between reconnect attempts. Backoff doubles from 2 s up to
   /// this, so a relay that's down doesn't spin the radio.
@@ -292,14 +318,35 @@ class WebSocketNostrRelayClient implements NostrRelayClient {
 
   bool _disposed = false;
 
-  /// Per-relay connection state, for the settings screen.
-  Map<String, RelayState> get states => Map.unmodifiable(_states);
+  /// Per-relay connection state, for the settings screen. With an [_outbox] a
+  /// relay is only as well as the worse of its two connections.
+  Map<String, RelayState> get states {
+    final out = _outbox?._states;
+    if (out == null) return Map.unmodifiable(_states);
+    RelayState worse(RelayState a, RelayState? b) {
+      if (b == null || a == b) return a;
+      for (final s in const [
+        RelayState.failed,
+        RelayState.connecting,
+        RelayState.idle,
+      ]) {
+        if (a == s || b == s) return s;
+      }
+      return a;
+    }
+
+    return Map.unmodifiable({
+      for (final e in _states.entries) e.key: worse(e.value, out[e.key]),
+    });
+  }
 
   /// Fires whenever any relay's state changes.
   Stream<Map<String, RelayState>> get stateChanges => _stateController.stream;
 
-  /// True once at least one relay socket is up.
-  bool get isConnected => _states.values.any((s) => s == RelayState.connected);
+  /// True once at least one relay socket is up — one that can be written to,
+  /// which is what everybody asking wants to know.
+  bool get isConnected =>
+      (_outbox ?? this)._states.values.any((s) => s == RelayState.connected);
 
   /// Open every configured relay. Returns immediately; sockets come up in the
   /// background and [stateChanges] reports progress.
@@ -308,6 +355,7 @@ class WebSocketNostrRelayClient implements NostrRelayClient {
   /// calls this again for the rest.
   void start() {
     if (_disposed) return;
+    _outbox?.start();
     if (_linkQuality.isSlow && _slowKeep == null) {
       // A meter that was already slow when this pool was built.
       _slowKeep = _chooseSlowKeep();
@@ -380,6 +428,7 @@ class WebSocketNostrRelayClient implements NostrRelayClient {
     // all rather than only the existing ones being poked. On a slow link that
     // is only [_slowKeep]: the rest have no connection here to wake.
     start();
+    _outbox?.wake();
     for (final conn in _conns.values) {
       conn.wake();
     }
@@ -581,6 +630,16 @@ class WebSocketNostrRelayClient implements NostrRelayClient {
     RelayLane lane = RelayLane.conversation,
   }) async {
     if (_disposed) throw StateError('relay client disposed');
+    final out = _outbox;
+    if (out != null) {
+      // What goes to our own key — the copy for our other devices — goes the
+      // way our key is known already. On the outbox it would be the one
+      // address that stranger writes to after every message, and that gives
+      // the stranger away.
+      final toOurselves = _subscribedTo != null &&
+          event.firstTagValue(kRecipientTag) == _subscribedTo;
+      if (!toOurselves) return out.publish(event, lane: lane);
+    }
     final open = _conns.values.where((c) => c.isOpen).toList();
     // The lane's relays, if any of them are up; otherwise the whole pool.
     //
@@ -903,6 +962,9 @@ class WebSocketNostrRelayClient implements NostrRelayClient {
     _disposed = true;
     await _slowSub?.cancel();
     _slowSub = null;
+    await _outboxSub?.cancel();
+    _outboxSub = null;
+    await _outbox?.dispose();
     // Settle anything still waiting, or its caller is left on a future that
     // can never complete now the sockets are going away.
     for (final p in _pending.values) {

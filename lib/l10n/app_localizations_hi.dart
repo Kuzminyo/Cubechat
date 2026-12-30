@@ -931,7 +931,34 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'उनकी पोस्ट अब यहाँ स्वीकार नहीं होंगी। नाम से दोबारा जुड़ने से उन्हें कुछ नहीं रोकता — साझा कुंजी ही एकमात्र सदस्यता है।';
+      'चैनल को नई कुंजी मिलेगी, इसलिए वे नई पोस्ट नहीं पढ़ पाएँगे। जो उन्हें पहले मिल चुका है, वह उनके फ़ोन पर रहेगा।';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'नई कुंजी के बिना सदस्य: $count। वे आपके संपर्कों में नहीं हैं, उन्हें फिर से आमंत्रित करें।';
+  }
+
+  @override
+  String get torTitle => 'Tor के ज़रिए';
+
+  @override
+  String get torSubtitle => 'रिले और हमारे सर्वर से आपका IP पता छिपाता है';
+
+  @override
+  String get torExplainer =>
+      'रिले को आपके पते की जगह Tor का पता दिखता है, और भेजने का कनेक्शन पढ़ने वाले से अलग होता है। यह धीमा है। कॉल, नक्शे और Apple व Google की पुश सूचनाएँ Tor से नहीं जातीं। जब तक Tor कनेक्ट नहीं है, कुछ भी सीधे इंटरनेट पर नहीं जाता।';
+
+  @override
+  String torStarting(int percent) {
+    return 'Tor से कनेक्ट हो रहा है: $percent%';
+  }
+
+  @override
+  String get torReady => 'Tor के ज़रिए कनेक्टेड';
+
+  @override
+  String get torFailed =>
+      'Tor शुरू नहीं हुआ। संदेश रुके रहते हैं या Bluetooth से जाते हैं।';
 
   @override
   String get channelMuteMember => 'इतनी देर म्यूट करें…';

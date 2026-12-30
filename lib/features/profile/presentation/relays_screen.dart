@@ -7,6 +7,7 @@ import '../../../core/theme/typography.dart';
 import '../../../core/transport/messaging_service.dart';
 import '../../../core/transport/nostr/nostr_identity_provider.dart';
 import '../../../core/transport/nostr/websocket_relay_client.dart';
+import '../../../core/transport/tor/internet_road.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/relay_settings_controller.dart';
@@ -106,6 +107,15 @@ class RelaysScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (InternetRoad.instance.canUseTor) ...[
+            const SizedBox(height: 14),
+            // Works with the fallback off too: push registration, calls and
+            // the area chat reach our server either way.
+            _TorCard(
+              value: settings.overTor,
+              onChanged: controller.setOverTor,
+            ),
+          ],
           const SizedBox(height: 14),
           _Label(text: t.relaysMyAddress),
           GlassCard(
@@ -222,6 +232,117 @@ class RelaysScreen extends ConsumerWidget {
                     : RelayState.idle,
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TorCard extends StatelessWidget {
+  const _TorCard({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.brandPrimary.withValues(alpha: 0.18),
+                  border: Border.all(
+                    color: AppColors.brandPrimary.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Icon(
+                  Icons.visibility_off_rounded,
+                  color: AppColors.brandPrimary,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.torTitle,
+                      style: TextStyle(
+                        color: AppColors.textOnGlass,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      t.torSubtitle,
+                      style: TextStyle(
+                        color: AppColors.textOnGlassDim,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: value,
+                activeThumbColor: AppColors.brandPrimary,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+          if (value)
+            ListenableBuilder(
+              listenable: InternetRoad.instance,
+              builder: (context, _) => _status(t),
+            ),
+          const SizedBox(height: 10),
+          Text(
+            t.torExplainer,
+            style: TextStyle(
+              color: AppColors.textOnGlassDim,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _status(AppLocalizations t) {
+    final road = InternetRoad.instance;
+    final (color, label) = switch (road.state) {
+      TorState.ready => (AppColors.online, t.torReady),
+      TorState.failed => (Colors.redAccent, t.torFailed),
+      TorState.starting ||
+      TorState.off =>
+        (Colors.amber, t.torStarting(road.progress)),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(color: AppColors.textOnGlass, fontSize: 12),
+            ),
+          ),
         ],
       ),
     );

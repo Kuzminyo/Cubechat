@@ -2,11 +2,14 @@ import 'dart:io';
 
 import 'package:cubechat/core/storage/hive_cipher.dart';
 import 'package:cubechat/core/storage/hive_init.dart';
+import 'package:cubechat/core/transport/tor/internet_road.dart';
 import 'package:cubechat/features/profile/data/relay_settings_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_tor.dart';
 import 'support/hive_settle.dart';
 
 void main() {
@@ -69,6 +72,80 @@ void main() {
       const settings =
           RelaySettings(enabled: true, urls: ['wss://relay.damus.io']);
       expect(settings.isActive, isTrue);
+    });
+  });
+
+  group('Tor', () {
+    late Directory tempDir;
+    late FakeTorEngine engine;
+    final usual = InternetRoad.instance;
+
+    /// The app started again: nothing decided until the settings are read.
+    Future<ProviderContainer> launch() async {
+      InternetRoad.instance = InternetRoad(engine: engine);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(relaySettingsProvider);
+      await container.read(relaySettingsProvider.notifier).loaded;
+      return container;
+    }
+
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      tempDir = await Directory.systemTemp.createTemp('cubechat_tor_');
+      Hive.init(tempDir.path);
+      engine = FakeTorEngine(socksPort: 1);
+    });
+
+    tearDown(() async {
+      InternetRoad.instance.choose(overTor: false);
+      InternetRoad.instance = usual;
+      await settleBackgroundStorage();
+      await Hive.close();
+      try {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Windows holds the encrypted box briefly after close.
+      }
+    });
+
+    test('is off until asked for, and remembered after that', () async {
+      var c = await launch();
+      expect(c.read(relaySettingsProvider).overTor, isFalse);
+      expect(InternetRoad.instance.overTor, isFalse);
+      await c.read(relaySettingsProvider.notifier).setOverTor(true);
+      expect(InternetRoad.instance.overTor, isTrue);
+      InternetRoad.instance.choose(overTor: false);
+
+      c = await launch();
+      expect(c.read(relaySettingsProvider).overTor, isTrue);
+      expect(InternetRoad.instance.overTor, isTrue);
+    });
+
+    test('stays on when the settings cannot be read', () async {
+      final c = await launch();
+      await c.read(relaySettingsProvider.notifier).setOverTor(true);
+      InternetRoad.instance.choose(overTor: false);
+      await settleBackgroundStorage();
+      await Hive.close();
+      // The name is taken by a box of another kind, so this one cannot open.
+      Hive.init(Directory('${tempDir.path}/other').path);
+      await Hive.openLazyBox<int>(HiveBoxes.settings);
+
+      await launch();
+      expect(InternetRoad.instance.overTor, isTrue);
+    });
+
+    test('an emergency wipe forgets it', () async {
+      var c = await launch();
+      await c.read(relaySettingsProvider.notifier).setOverTor(true);
+      await c.read(relaySettingsProvider.notifier).reset();
+      expect(InternetRoad.instance.overTor, isFalse);
+      c = await launch();
+      expect(c.read(relaySettingsProvider).overTor, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getKeys(), isEmpty);
     });
   });
 

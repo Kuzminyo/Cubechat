@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../../core/transport/nostr/nostr_event.dart';
+import '../../../core/transport/tor/internet_road.dart';
 import '../../../core/util/debug_log.dart';
 import '../domain/cube_name.dart';
 
@@ -45,21 +46,28 @@ Future<({int status, String body})> _defaultHttp(
   Uri uri, {
   String? body,
 }) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  final road = InternetRoad.instance;
+  HttpClient? client;
   try {
+    client = await road.httpClient(
+      circuit: Circuit.account,
+      timeout: const Duration(seconds: 10),
+    );
     final request = await client.openUrl(method, uri);
     if (body != null) {
       request.headers.contentType = ContentType.json;
       request.write(body);
     }
-    final response = await request.close().timeout(const Duration(seconds: 15));
+    final response = await request
+        .close()
+        .timeout(road.patience(const Duration(seconds: 15)));
     final text = await response.transform(utf8.decoder).join();
     return (status: response.statusCode, body: text);
   } catch (e) {
     DebugLog.instance.log('CUBEID', '${uri.host} did not answer: $e');
     return (status: -1, body: '');
   } finally {
-    client.close(force: true);
+    client?.close(force: true);
   }
 }
 

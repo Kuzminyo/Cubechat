@@ -1755,8 +1755,50 @@ abstract class AppLocalizations {
   /// No description provided for @channelRemoveMemberHint.
   ///
   /// In en, this message translates to:
-  /// **'Their posts stop being accepted here. Nothing stops them rejoining by name — a shared key is the only membership there is.'**
+  /// **'The channel gets a new key, so they can\'t read new posts. What they already received stays on their phone.'**
   String get channelRemoveMemberHint;
+
+  /// Shown after an admin removes a member and the channel's key changes. The new key only goes to people in the admin's contacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Members without the new key: {count}. They are not in your contacts, so invite them again.'**
+  String channelNewKeyNotSent(int count);
+
+  /// No description provided for @torTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Through Tor'**
+  String get torTitle;
+
+  /// No description provided for @torSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hides your IP address from relays and our server'**
+  String get torSubtitle;
+
+  /// No description provided for @torExplainer.
+  ///
+  /// In en, this message translates to:
+  /// **'Relays see a Tor address instead of yours, and the connection you send on is separate from the one you read on. It is slower. Calls, maps and the push notifications of Apple and Google do not go through Tor. While Tor is not connected, nothing goes over the internet directly.'**
+  String get torExplainer;
+
+  /// No description provided for @torStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to Tor: {percent}%'**
+  String torStarting(int percent);
+
+  /// No description provided for @torReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected through Tor'**
+  String get torReady;
+
+  /// No description provided for @torFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tor did not start. Messages wait or go over Bluetooth.'**
+  String get torFailed;
 
   /// No description provided for @channelMuteMember.
   ///

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../util/debug_log.dart';
+import '../tor/internet_road.dart';
 import 'nostr_event.dart';
 import 'nostr_relay_protocol.dart';
 
@@ -39,7 +40,8 @@ class AreaRelayLink {
     void Function(bool connected)? onConnection,
   })  : _url = url ?? kAreaRelayUrl,
         _onEvent = onEvent,
-        _connect = connect ?? WebSocketChannel.connect,
+        _connect = connect ??
+            ((uri) => InternetRoad.instance.open(uri, circuit: Circuit.area)),
         _onConnection = onConnection;
 
   final Uri _url;

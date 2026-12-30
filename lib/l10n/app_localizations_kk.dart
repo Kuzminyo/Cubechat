@@ -935,7 +935,35 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'Оның жазбалары мұнда енді қабылданбайды. Атау бойынша қайта кіруге ештеңе кедергі емес — мүшелік дегеніміз тек ортақ кілт.';
+      'Арнаның кілті жаңарады, сондықтан ол жаңа жазбаларды оқи алмайды. Бұрын алғандары оның телефонында қалады.';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'Жаңа кілті жоқ мүшелер: $count. Олар контактілеріңізде жоқ, қайта шақырыңыз.';
+  }
+
+  @override
+  String get torTitle => 'Tor арқылы';
+
+  @override
+  String get torSubtitle =>
+      'IP мекенжайыңызды релелерден және біздің серверден жасырады';
+
+  @override
+  String get torExplainer =>
+      'Релелер сіздің мекенжайыңыздың орнына Tor мекенжайын көреді, ал жіберу оқудан бөлек қосылыммен жүреді. Бұл баяуырақ. Қоңыраулар, карталар және Apple мен Google push хабарландырулары Tor арқылы өтпейді. Tor қосылмайынша, интернетке ештеңе тікелей шықпайды.';
+
+  @override
+  String torStarting(int percent) {
+    return 'Tor желісіне қосылуда: $percent%';
+  }
+
+  @override
+  String get torReady => 'Tor арқылы қосылды';
+
+  @override
+  String get torFailed =>
+      'Tor іске қосылмады. Хабарлар күтеді немесе Bluetooth арқылы жіберіледі.';
 
   @override
   String get channelMuteMember => 'Үнсіз ету…';

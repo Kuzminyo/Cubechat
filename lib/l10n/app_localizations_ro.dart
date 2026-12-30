@@ -939,7 +939,35 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'Postările lui nu mai sunt acceptate aici. Nimic nu-l împiedică să revină după nume — cheia comună este singura formă de apartenență.';
+      'Canalul primește o cheie nouă, așa că nu va putea citi postările noi. Ce a primit deja rămâne pe telefonul lui.';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'Membri fără cheia nouă: $count. Nu sunt în contactele tale, invită-i din nou.';
+  }
+
+  @override
+  String get torTitle => 'Prin Tor';
+
+  @override
+  String get torSubtitle =>
+      'Îți ascunde adresa IP de relee și de serverul nostru';
+
+  @override
+  String get torExplainer =>
+      'Releele văd o adresă Tor în locul adresei tale, iar trimiterea folosește altă conexiune decât citirea. Este mai lent. Apelurile, hărțile și notificările push Apple și Google nu trec prin Tor. Cât timp Tor nu este conectat, nimic nu iese direct pe internet.';
+
+  @override
+  String torStarting(int percent) {
+    return 'Conectare la Tor: $percent%';
+  }
+
+  @override
+  String get torReady => 'Conectat prin Tor';
+
+  @override
+  String get torFailed =>
+      'Tor nu a pornit. Mesajele așteaptă sau merg prin Bluetooth.';
 
   @override
   String get channelMuteMember => 'Restricționează pentru…';

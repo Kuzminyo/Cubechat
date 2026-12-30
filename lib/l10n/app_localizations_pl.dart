@@ -945,7 +945,35 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get channelRemoveMemberHint =>
-      'Jego posty przestaną być tu przyjmowane. Nic nie stoi na przeszkodzie, by dołączył ponownie po nazwie — wspólny klucz to jedyne członkostwo, jakie istnieje.';
+      'Kanał dostanie nowy klucz, więc ta osoba nie przeczyta nowych postów. To, co już otrzymała, zostanie w jej telefonie.';
+
+  @override
+  String channelNewKeyNotSent(int count) {
+    return 'Członkowie bez nowego klucza: $count. Nie masz ich w kontaktach, zaproś ich ponownie.';
+  }
+
+  @override
+  String get torTitle => 'Przez Tor';
+
+  @override
+  String get torSubtitle =>
+      'Ukrywa Twój adres IP przed przekaźnikami i naszym serwerem';
+
+  @override
+  String get torExplainer =>
+      'Przekaźniki widzą adres Tora zamiast Twojego, a wysyłanie odbywa się innym połączeniem niż odczyt. Działa to wolniej. Połączenia głosowe, mapy oraz powiadomienia push Apple i Google nie przechodzą przez Tor. Dopóki Tor nie jest połączony, nic nie trafia bezpośrednio do internetu.';
+
+  @override
+  String torStarting(int percent) {
+    return 'Łączenie z Torem: $percent%';
+  }
+
+  @override
+  String get torReady => 'Połączono przez Tor';
+
+  @override
+  String get torFailed =>
+      'Tor się nie uruchomił. Wiadomości czekają albo idą przez Bluetooth.';
 
   @override
   String get channelMuteMember => 'Wycisz na…';

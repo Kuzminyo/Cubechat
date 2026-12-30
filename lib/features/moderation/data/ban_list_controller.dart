@@ -9,6 +9,7 @@ import 'package:hive/hive.dart';
 import '../../../core/storage/hive_cipher.dart';
 import '../../../core/storage/hive_init.dart';
 import '../../../core/transport/ports/moderation.dart';
+import '../../../core/transport/tor/internet_road.dart';
 import '../../../core/util/debug_log.dart';
 
 /// Public half of the server's Ed25519 signing key. Never trust a downloaded
@@ -127,11 +128,16 @@ Future<BanList?> verifyBanList(
 typedef BanListFetcher = Future<Map<String, dynamic>?> Function(Uri endpoint);
 
 Future<Map<String, dynamic>?> _fetchBanList(Uri endpoint) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+  final road = InternetRoad.instance;
+  HttpClient? client;
   try {
+    client = await road.httpClient(
+      circuit: Circuit.plain,
+      timeout: const Duration(seconds: 12),
+    );
     final response = await (await client.getUrl(endpoint))
         .close()
-        .timeout(const Duration(seconds: 20));
+        .timeout(road.patience(const Duration(seconds: 20)));
     if (response.statusCode != 200) return null;
     final decoded = jsonDecode(await utf8.decoder.bind(response).join());
     return decoded is Map<String, dynamic> ? decoded : null;
@@ -139,7 +145,7 @@ Future<Map<String, dynamic>?> _fetchBanList(Uri endpoint) async {
     DebugLog.instance.log('BAN', '${endpoint.host} did not answer: $e');
     return null;
   } finally {
-    client.close(force: true);
+    client?.close(force: true);
   }
 }
 

@@ -17,6 +17,8 @@
 		5EB000000000000000000002 /* CubechatWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB000000000000000000001 /* CubechatWidget.swift */; };
 		5EB000000000000000000006 /* CubechatWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5EB000000000000000000005 /* CubechatWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5EB000000000000000000014 /* CubechatHomeWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB000000000000000000013 /* CubechatHomeWidgetPlugin.swift */; };
+		5EC000000000000000000002 /* CubechatTorPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC000000000000000000001 /* CubechatTorPlugin.swift */; };
+		5EC000000000000000000004 /* TorRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC000000000000000000003 /* TorRunner.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -105,6 +107,8 @@
 		5EB000000000000000000004 /* CubechatWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CubechatWidget.entitlements; sourceTree = "<group>"; };
 		5EB000000000000000000005 /* CubechatWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CubechatWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EB000000000000000000013 /* CubechatHomeWidgetPlugin.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CubechatHomeWidgetPlugin.swift; sourceTree = "<group>"; };
+		5EC000000000000000000001 /* CubechatTorPlugin.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CubechatTorPlugin.swift; sourceTree = "<group>"; };
+		5EC000000000000000000003 /* TorRunner.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TorRunner.swift; sourceTree = "<group>"; };
 		65DDE1BCABAD545AC84765A5 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -276,6 +280,8 @@
 				CB1A0008000000000000A1A1 /* CubechatOpenInPlugin.swift */,
 				5EA000000000000000000013 /* CubechatSharePlugin.swift */,
 				5EB000000000000000000013 /* CubechatHomeWidgetPlugin.swift */,
+				5EC000000000000000000001 /* CubechatTorPlugin.swift */,
+				5EC000000000000000000003 /* TorRunner.swift */,
 				CB1A000A000000000000A1A1 /* CubechatCpuProbePlugin.swift */,
 				CB1A0012000000000000A1A1 /* CubechatRadioAudioPlugin.swift */,
 				CB1A000C000000000000A1A1 /* CubechatPushPlugin.swift */,
@@ -639,6 +645,8 @@
 				CB1A0013000000000000A1A1 /* CubechatCallPictureInPicture.swift in Sources */,
 				5EA000000000000000000014 /* CubechatSharePlugin.swift in Sources */,
 				5EB000000000000000000014 /* CubechatHomeWidgetPlugin.swift in Sources */,
+				5EC000000000000000000002 /* CubechatTorPlugin.swift in Sources */,
+				5EC000000000000000000004 /* TorRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

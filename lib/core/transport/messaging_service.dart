@@ -91,6 +91,9 @@ import 'ports/privacy_prefs.dart';
 import 'ports/transport_settings.dart';
 import 'nostr/relay_settings.dart';
 import 'nostr/relay_wrap.dart';
+import 'room_key_change.dart';
+import 'room_keys.dart';
+import 'tor/internet_road.dart';
 import '../models/stranger_reach.dart';
 import 'inner_payload.dart';
 import 'channel_poll.dart';
@@ -295,6 +298,7 @@ class MessagingService {
       (previous, next) {
         unawaited(_replayHeldChannelState());
         unawaited(_replayHeldChannelPosts());
+        unawaited(_roomKeys.replayHeld());
         _noteNewRoomMembers(previous, next);
       },
     );
@@ -1154,15 +1158,22 @@ class MessagingService {
       // reassembled and hashed again on every launch. Measured at 1.43 MB and
       // 61% of one launch's inbound media.
       final seen = await _relayWatermark.loadSeenIds();
+      // Where a text, a receipt and a presence beacon go: this person's own
+      // relays, and the one every phone listens on. See
+      // [RelaySettings.meetingPointUrl] for why the second is not optional.
+      final conversation = <String>{
+        ...settings.urls,
+        RelaySettings.meetingPointUrl,
+      }.toList();
+      final road = InternetRoad.instance;
+      // How long a socket may take to open. Three computers away it is several
+      // seconds on a good day; fifteen would cut off the slow ones for good.
+      final patience = settings.overTor
+          ? road.patience(WebSocketNostrRelayClient.defaultConnectTimeout)
+          : null;
       final client = WebSocketNostrRelayClient(
         relayUrls: settings.urls,
-        // Where a text, a receipt and a presence beacon go: this person's own
-        // relays, and the one every phone listens on. See
-        // [RelaySettings.meetingPointUrl] for why the second is not optional.
-        conversationRelayUrls: <String>{
-          ...settings.urls,
-          RelaySettings.meetingPointUrl,
-        }.toList(),
+        conversationRelayUrls: conversation,
         // The conversation socket a slow link always keeps — see
         // [WebSocketNostrRelayClient.anchorUrl].
         anchorUrl: RelaySettings.meetingPointUrl,
@@ -1187,6 +1198,24 @@ class MessagingService {
             unawaited(_relayWatermark.saveMedia(seconds)),
         seenIds: seen,
         onSeenIds: (ids) => unawaited(_relayWatermark.saveSeenIds(ids)),
+        connectTimeout: patience,
+        // The same relays and lanes, and no signer: see
+        // [WebSocketNostrRelayClient._outbox].
+        outbox: !settings.overTor
+            ? null
+            : (meter) => WebSocketNostrRelayClient(
+                  relayUrls: settings.urls,
+                  conversationRelayUrls: conversation,
+                  anchorUrl: RelaySettings.meetingPointUrl,
+                  pushWatchedUrls: RelaySettings.pushWatchedUrls,
+                  mediaRelayUrls: RelaySettings.defaultMediaUrls,
+                  mediaPrimaryUrl: RelaySettings.defaultMediaUrls.first,
+                  locationRelayUrls: RelaySettings.defaultLocationUrls,
+                  linkQuality: meter,
+                  connectTimeout: patience,
+                  connect: (uri) =>
+                      InternetRoad.instance.open(uri, circuit: Circuit.outbox),
+                ),
       );
       final transport = NostrTransport(
         signer: signer,
@@ -1308,7 +1337,17 @@ class MessagingService {
               : 'fast again: ${client.describeLink()}',
         );
       });
-      client.start();
+      if (settings.overTor) {
+        // Not before tor is up: what the sockets would wait for it is not the
+        // relays being slow, and the meter would take it for that.
+        unawaited(
+          road.ready.then((_) {
+            if (!_disposed && identical(_relayClient, client)) client.start();
+          }),
+        );
+      } else {
+        client.start();
+      }
       _ref.read(relayStatusProvider.notifier).publish(client.states);
       DebugLog.instance.log(
           'NOSTR',
@@ -4671,7 +4710,43 @@ class MessagingService {
     );
   }
 
+  /// Changing a room's key and getting it to its members; see `room_keys.dart`.
+  late final RoomKeys _roomKeys = RoomKeys(
+    rooms: () => _ref.read(channelDirectoryProvider),
+    roster: () => _ref.read(channelRosterProvider),
+    members: (room) =>
+        _ref.read(channelRostersProvider)[room] ??
+        const <String, ChannelMember>{},
+    contacts: () => _ref.read(knownPeersProvider).values,
+    signer: () async {
+      final identity = await _ref.read(identityProvider.future);
+      return (
+        keyPair: identity.asSignKeyPair(),
+        publicKey: identity.signPublicKey,
+      );
+    },
+    send: (to, body) async {
+      final peerPub = _resolvePeerPub(to.pubkeyHex);
+      if (_disposed || peerPub == null) return ControlDelivery.notSent;
+      return _deliverControlToPeer(
+        canonicalId: to.pubkeyHex,
+        peerPub: peerPub,
+        type: InnerPayloadType.channelInvite,
+        innerBody: body,
+      );
+    },
+    sendToOwnDevices: (body) =>
+        _sendToOwnDevices(InnerPayloadType.channelInvite, body),
+  );
+
+  @visibleForTesting
+  RoomKeys get debugRoomKeys => _roomKeys;
+
   /// Remove somebody from a room, or silence them until [until].
+  ///
+  /// Removing somebody also changes the room's key, and so does letting them
+  /// back in: see [RoomKeys]. Returns how many members the new key cannot be
+  /// sent to, because they are not contacts of this phone.
   ///
   /// Administrators only, and never against another administrator: seniority is
   /// not a thing this protocol can establish, so the seat protects its holder —
@@ -4682,7 +4757,7 @@ class MessagingService {
   /// and enforces the same rule against the same roster; waiting for our own
   /// frame to come back would leave the moderator as the one person still
   /// accepting the posts.
-  Future<void> sendChannelModeration(
+  Future<int> sendChannelModeration(
     String channelName, {
     required String memberId,
     required ChannelModerationAction action,
@@ -4699,6 +4774,10 @@ class MessagingService {
     if (roster.isAdmin(channel.name, memberId)) {
       throw StateError('an administrator cannot be removed or silenced');
     }
+    final wasRemoved = _ref
+            .read(channelRostersProvider)[channel.name]?[memberId]
+            ?.isRemoved ??
+        false;
     final frame = await _buildChannelFrame(
       channel,
       InnerPayloadType.channelModeration,
@@ -4723,6 +4802,10 @@ class MessagingService {
       'CHAN',
       '${channel.name}: $memberId ${action.name} (told $fanout)',
     );
+    final changesKey = action == ChannelModerationAction.remove ||
+        (action == ChannelModerationAction.clear && wasRemoved);
+    // After the frame above, which goes out under the key everybody still has.
+    return changesKey ? _roomKeys.change(channel.name) : 0;
   }
 
   /// Hand the room's backlog to whoever is missing it.
@@ -5406,6 +5489,24 @@ class MessagingService {
     if (peerPub == null) {
       throw StateError('no pubkey for peer $peerCanonicalId');
     }
+    final signPub =
+        _ref.read(knownPeersProvider)[peerCanonicalId]?.signPublicKey;
+    final memberId = signPub == null ? null : memberFingerprintOf(signPub);
+    if (memberId != null &&
+        (_ref
+                .read(channelRostersProvider)[channel.name]?[memberId]
+                ?.isRemoved ??
+            false)) {
+      // Everybody in the room refuses what they write, so the key alone would
+      // let them read and be ignored. An administrator lets them back in,
+      // which hands them a key of its own; anybody else may not.
+      await sendChannelModeration(
+        channel.name,
+        memberId: memberId,
+        action: ChannelModerationAction.clear,
+      );
+      return 1;
+    }
     final body = ChannelInvite(name: channel.name, key: channel.key).encode();
     final fanout = await _sendControlToPeer(
       canonicalId: peerCanonicalId,
@@ -5413,6 +5514,24 @@ class MessagingService {
       type: InnerPayloadType.channelInvite,
       innerBody: body,
     );
+    if (fanout > 0) {
+      // Whose key this is and how many came before it, for a build that reads
+      // it; without that it would refuse the room's next change from an
+      // administrator it has never heard of.
+      if (channel.keyRecord case final record?) {
+        await _sendControlToPeer(
+          canonicalId: peerCanonicalId,
+          peerPub: peerPub,
+          type: InnerPayloadType.channelInvite,
+          innerBody: record,
+        );
+      }
+      if (memberId != null) {
+        await _ref
+            .read(channelDirectoryProvider)
+            .noteInvited(channel.name, memberId);
+      }
+    }
     DebugLog.instance.log('CHAN',
         'invite to ${channel.name} → $peerCanonicalId (fanout=$fanout)');
     return fanout;
@@ -5435,6 +5554,18 @@ class MessagingService {
           .log('CHAN', 'drop channel invite from $peerId: not signed');
       return;
     }
+    if (RoomKeyChange.isOne(body)) {
+      try {
+        await _roomKeys.receive(
+          RoomKeyChange.decode(body),
+          fromId: memberFingerprintOf(senderEdPub),
+        );
+      } on FormatException catch (e) {
+        DebugLog.instance
+            .log('CHAN', 'drop key change from $peerId: ${e.message}');
+      }
+      return;
+    }
     final inviter = _knownPeerBySignKey(senderEdPub);
     if (inviter == null) {
       DebugLog.instance.log('CHAN',
@@ -5449,6 +5580,7 @@ class MessagingService {
           .log('CHAN', 'drop channel invite from $peerId: malformed ($e)');
       return;
     }
+    if (!await _bringsUsIn(invite, memberFingerprintOf(senderEdPub))) return;
     try {
       final channel = await _ref
           .read(channelDirectoryProvider)
@@ -5478,6 +5610,42 @@ class MessagingService {
     } catch (e) {
       DebugLog.instance.log('CHAN', 'channel invite join failed: $e');
     }
+  }
+
+  /// Whether [invite] is into a room this phone is not in yet.
+  ///
+  /// Until 2026-12-30 an invitation to a room we were in replaced its key, no
+  /// matter who sent it, and made the sender an administrator: any contact who
+  /// knew a room's name could take this phone out of it into one of their own.
+  Future<bool> _bringsUsIn(ChannelInvite invite, String inviterId) async {
+    final rooms = _ref.read(channelDirectoryProvider);
+    final here = rooms.byName(invite.name);
+    if (here == null) return true;
+    if (_bytesEqual(here.key, invite.key)) return false;
+    final roster = _ref.read(channelRosterProvider);
+    // The key of a room that has changed it before comes as a signed record,
+    // right behind this invitation, and the invitation may be an old one.
+    final past = here.keyEpoch > 0 ||
+        here.oldKeys.any((old) => _bytesEqual(old.key, invite.key));
+    if (!past &&
+        roster.isAdmin(here.name, inviterId) &&
+        roster.canPost(here.name, inviterId)) {
+      await rooms.changeKey(here.name, key: invite.key);
+      return false;
+    }
+    // Nobody but us was ever heard under our key: a mistyped password, and the
+    // invitation is the way to put it right.
+    final me = await roster.selfMemberId();
+    final others = (_ref.read(channelRostersProvider)[here.name] ??
+            const <String, ChannelMember>{})
+        .keys
+        .where((id) => id != me);
+    if (!past && others.isEmpty) return true;
+    DebugLog.instance.log(
+      'CHAN',
+      'drop invite into ${here.name} with another key from $inviterId',
+    );
+    return false;
   }
 
   /// The roster entry whose Ed25519 signing key is [edPub], or null.
@@ -6769,9 +6937,9 @@ class MessagingService {
     }
     final tag =
         Uint8List.fromList(channelBody.sublist(0, ChannelCrypto.tagLen));
-    final channel =
-        _ref.read(channelDirectoryProvider).channelForTag(tag);
-    if (channel == null) return; // not a member — relayed only
+    final match = _ref.read(channelDirectoryProvider).keyForTag(tag);
+    if (match == null) return; // not a member — relayed only
+    final channel = match.channel;
 
     // Skip our own broadcast reflected back through a relay.
     final myHash = await _myPubkeyHash();
@@ -6786,7 +6954,7 @@ class MessagingService {
     final blob = Uint8List.fromList(channelBody.sublist(ChannelCrypto.tagLen));
     final Uint8List plain;
     try {
-      plain = await ChannelCrypto.open(channel.key, blob);
+      plain = await ChannelCrypto.open(match.key, blob);
     } catch (e) {
       DebugLog.instance.log('CHAN',
           'drop ${channel.name} frame: decrypt failed (wrong password?)');
@@ -6840,6 +7008,23 @@ class MessagingService {
       final reactorId = _hexOf(senderEdPub).substring(0, 16);
       if (_ref.read(banCheckProvider).isBannedFingerprint(reactorId) ||
           _ref.read(hiddenAuthorCheckProvider).isHidden(reactorId)) return;
+      if (!match.current) {
+        // Under a key the room has left, only from people it already knew:
+        // whoever was removed still has that key, and can hand it to anybody.
+        final author =
+            _ref.read(channelRostersProvider)[channel.name]?[reactorId];
+        final knew = author != null || channel.invited.contains(reactorId);
+        if (!knew || (author?.isRemoved ?? false)) {
+          DebugLog.instance.log(
+            'CHAN',
+            'drop ${channel.name} frame under an old key from $reactorId',
+          );
+          return;
+        }
+      }
+      unawaited(
+        _roomKeys.heard(channel, reactorId, current: match.current),
+      );
       await _ref.read(channelRosterProvider).record(
             channel.name,
             ChannelMember(
@@ -8552,7 +8737,8 @@ class MessagingService {
       // Old, and not the kind of thing that survives being old.
       if (stale &&
           !survivesReplayWindow(unpacked.type) &&
-          !saysItArrived(unpacked.type, unpacked.body)) {
+          !saysItArrived(unpacked.type, unpacked.body) &&
+          !changesRoomKey(unpacked.type, unpacked.body)) {
         return;
       }
       // What the sender's own clock said, falling back to what the relay
@@ -10749,6 +10935,10 @@ class MessagingService {
     final now = DateTime.now();
     final last = _lastRelayWake;
     if (!force && last != null && now.difference(last) < _relayWakeGap) return;
+    // While tor is still coming up a socket could only wait for it, and the
+    // wait would be taken for a slow relay. The pool starts by itself then.
+    final road = InternetRoad.instance;
+    if (road.overTor && road.state != TorState.ready) return;
     _lastRelayWake = now;
     _relayClient?.wake();
     if (_relayClient?.isConnected == true) {
@@ -12292,6 +12482,13 @@ class MessagingService {
       body.isNotEmpty &&
       body[0] == ReceiptStatus.delivered.tag;
 
+  /// A room's new key, which a member who was offline for days needs most of
+  /// all. Safe to replay: a record that is not newer than the key in use
+  /// changes nothing. An ordinary invitation keeps the window.
+  @visibleForTesting
+  static bool changesRoomKey(InnerPayloadType type, Uint8List body) =>
+      type == InnerPayloadType.channelInvite && RoomKeyChange.isOne(body);
+
   /// A send time we are willing to write into the transcript.
   ///
   /// Clamped to now, never forward. [_plausibleClock] has already refused
@@ -12518,6 +12715,7 @@ class MessagingService {
     // same clock, so its cap is reached even when no text finishes.
     _offerDeferredReadReceipts();
     unawaited(_retryUnconfirmed());
+    unawaited(_roomKeys.retry());
     final slow = isSlowNetwork;
     // A text queued on a slow link is offered to the relay again on this
     // clock. The outbox is otherwise carried only when a relay socket comes
@@ -14193,6 +14391,7 @@ class MessagingService {
     // were unreachable (store-and-forward delivery).
     unawaited(_flushStoreForwardFor(session));
     unawaited(_handOverUnconfirmed(session));
+    unawaited(_roomKeys.retry(justMet: session.remotePubkeyHex));
     // …and the rooms. A channel frame is addressed to nobody, so it is not in
     // the store above — without this, everything posted while this neighbour
     // was out of range is lost to them, which is what "channels do not work
@@ -14704,6 +14903,7 @@ class MessagingService {
     _store.clear();
     _outbox.clear();
     _confirmations.clear();
+    _roomKeys.clear();
     _cancelConfirmationTimers();
     _relayPersistTimer?.cancel();
     _relayPersistTimer = null;
